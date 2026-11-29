@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261128uiv4d" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261129uiv5a" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -258,8 +258,16 @@
       const badgeGlyph = isWarn ? "!" : "✓";
       el.innerHTML = `<span class="toast-icon-badge ${badgeCls}">${badgeGlyph}</span><span>${escHtml(text)}</span>`;
       el.style.display = "inline-flex";
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 2800);
+      const scheduleHide = () => {
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 4000);
+      };
+      if (!el._hoverBound) {
+        el._hoverBound = true;
+        el.addEventListener("mouseenter", () => clearTimeout(window._toastTimer));
+        el.addEventListener("mouseleave", scheduleHide);
+      }
+      scheduleHide();
     }
 
     const LEGACY_POLL_IDS = new Set([101, 102, 103]);
@@ -1940,8 +1948,24 @@
     }
 
     // =========================================================
-    // 🌡️ 매너온도 티어 시스템 (단일 정의: getTierByTemp)
+    // 🌡️ 매너온도 티어 시스템 (단일 정의: getTierByTemp + S1 6단계 배지)
     // =========================================================
+    function getSeedTempMeta(temp) {
+      const t = Number(temp);
+      const v = Number.isFinite(t) && t > 0 ? t : 36.5;
+      if (v < 33.0) return { level: 1, emoji: "🙁", color: "#3182F6", bg: "#EBF3FE", label: "차가워요", display: v.toFixed(1) };
+      if (v < 36.5) return { level: 2, emoji: "🙂", color: "#0CA678", bg: "#E6F7F2", label: "조금 차가워요", display: v.toFixed(1) };
+      if (v <= 37.5) return { level: 3, emoji: "😊", color: "#287D62", bg: "#EEF8F3", label: "평범해요", display: v.toFixed(1) };
+      if (v < 40.0) return { level: 4, emoji: "😄", color: "#D98200", bg: "#FFF4E0", label: "따뜻해요", display: v.toFixed(1) };
+      if (v < 50.0) return { level: 5, emoji: "😍", color: "#E8590C", bg: "#FFF0E6", label: "믿음직해요", display: v.toFixed(1) };
+      return { level: 6, emoji: "🔥", color: "#F04452", bg: "#FDECEC", label: "최고 학우", display: v.toFixed(1) };
+    }
+
+    function renderSeedTempBadge(temp) {
+      const m = getSeedTempMeta(temp);
+      return `<span class="v2-temp-pill" style="color:${m.color}; background:${m.bg};">${m.emoji} ${m.display}°</span>`;
+    }
+
     function getTierByTemp(temp) {
       const parsed = (temp !== null && temp !== undefined && temp !== "" && typeof temp !== "boolean") ? Number(temp) : NaN;
       const isValid = Number.isFinite(parsed) && parsed > 0;
@@ -3263,8 +3287,14 @@
           <aside class="pc-sidebar">
             <div class="side-logo" onclick="switchTab('홈')">
               <img src="/icon-192.png" alt="울대모" width="36" height="36" style="width:36px; height:36px; border-radius:var(--radius-btn); flex-shrink:0; display:block; object-fit:cover;" />
-              <span style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.03em;">울대모</span>
+              <span class="side-logo-text" style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.03em;">울대모</span>
             </div>
+
+            <button type="button" class="side-search-btn" onclick="focusHomeSearchBar()" title="번개 검색 (단축키 /)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+              <span style="flex:1; text-align:left;">번개 검색</span>
+              <span class="pc-kbd">/</span>
+            </button>
 
             <nav class="side-nav">
               ${pcNavItems.map(n => `
@@ -3272,22 +3302,23 @@
                   <span class="side-nav-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="${n.on ? '#1F6A52' : '#4E5968'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${n.iconSvg}</svg>
                   </span>
-                  <span style="flex:1; text-align:left;">${n.label}</span>
+                  <span class="side-nav-label" style="flex:1; text-align:left;">${n.label}</span>
                   ${n.badge > 0 ? `<span class="side-dot">${n.badge}</span>` : ''}
                 </button>
               `).join("")}
             </nav>
 
-            <button type="button" class="btn btn-primary side-create-btn" onclick="state.active_modal='create'; render();">
-              <span>+ 번개 만들기</span>
+            <button type="button" class="btn btn-primary side-create-btn" onclick="state.active_modal='create'; render();" title="번개 만들기 (단축키 N)">
+              <span>+</span><span class="side-create-label"> 번개 만들기</span>
+              <span class="pc-kbd">N</span>
             </button>
 
             <div class="side-user" onclick="switchTab('마이')" style="cursor:pointer;">
               <div style="display:flex; align-items:center; gap:10px;">
                 <span style="width:34px; height:34px; border-radius:var(--radius-chip); background:#EEF8F3; font-size:var(--fs-lg); line-height:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${escHtml(sideAvatar)}</span>
-                <div style="min-width:0; flex:1;">
+                <div class="side-user-meta" style="min-width:0; flex:1;">
                   <div style="font-size:var(--fs-sm); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(currentUser.nickname)}</div>
-                  <div style="font-size:var(--fs-xs); color:var(--text-secondary); font-weight:500; margin-top:1px;">매너온도 ${myTierInfo.displayTemp}°</div>
+                  <div style="margin-top:2px;">${renderSeedTempBadge(myTempForTier)}</div>
                 </div>
               </div>
             </div>
@@ -4503,6 +4534,12 @@
       { key: "보드게임", val: "🧩 보드게임", label: "보드게임" }
     ];
 
+    function scrollCategoryStrip(btnEl, dir) {
+      const shell = btnEl && btnEl.closest(".cat-scroll-shell");
+      const grid = shell && shell.querySelector(".cat-grid");
+      if (grid) grid.scrollBy({ left: dir * 220, behavior: "smooth" });
+    }
+
     function renderCategoryChips(targetKey) {
       const defaultCats = ["전체", ...UNIFIED_CATEGORIES.map(c => c.key)];
       const registeredCats = new Set();
@@ -4518,17 +4555,21 @@
       const cur = state[targetKey] || "전체";
 
       return `
-        <div class="cat-scroll-wrap fade-scroll-wrap ${targetKey === 'home_cat' ? 'on-bg' : ''}">
-          <div class="cat-grid">
-            ${allCats.map(c => {
-              const isActive = (cur === c);
-              return `
-                <button class="cat-btn ${isActive ? 'active' : ''}" onclick="state['${targetKey}']='${escHtml(c)}'; state.home_visible_cnt=8; render();">
-                  <span>${escHtml(c)}</span>
-                </button>
-              `;
-            }).join("")}
+        <div class="cat-scroll-shell">
+          <button type="button" class="cat-scroll-arrow prev" onclick="scrollCategoryStrip(this, -1)" aria-label="이전 카테고리">‹</button>
+          <div class="cat-scroll-wrap fade-scroll-wrap ${targetKey === 'home_cat' ? 'on-bg' : ''}">
+            <div class="cat-grid" onwheel="if(Math.abs(event.deltaY)>Math.abs(event.deltaX)){event.preventDefault(); this.scrollLeft+=event.deltaY;}">
+              ${allCats.map(c => {
+                const isActive = (cur === c);
+                return `
+                  <button class="cat-btn ${isActive ? 'active' : ''}" onclick="state['${targetKey}']='${escHtml(c)}'; state.home_visible_cnt=8; render();">
+                    <span>${escHtml(c)}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
           </div>
+          <button type="button" class="cat-scroll-arrow next" onclick="scrollCategoryStrip(this, 1)" aria-label="다음 카테고리">›</button>
         </div>
       `;
     }
@@ -4629,8 +4670,9 @@
 
       const cleanCatLabel = String(post.category || "모임").replace(/^[^\w가-힣]+/, "").trim() || "모임";
       const isNewCard = (window._justCreatedPostId === post.id);
+      const authorAvatar = (author.avatar || "🐶").split(" ")[0];
       return `
-        <div class="${isNewCard ? 'card-pop-new' : ''}" onclick="openDetailModal(${post.id})" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:15px 16px; cursor:pointer; transition:border-color 0.15s, transform 0.12s;">
+        <div class="v2-meetup-card ${isNewCard ? 'card-pop-new' : ''}" onclick="openDetailModal(${post.id})" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:15px 16px; cursor:pointer;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
             <span style="font-size:var(--fs-xs); font-weight:700; color:${cBadge.color}; background:${cBadge.bg}; padding:3px 9px; border-radius:var(--radius-chip); flex-shrink:0;">${escHtml(cleanCatLabel)}</span>
             ${topRightBadgeHtml}
@@ -4638,12 +4680,14 @@
           <div style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:-0.01em;">
             ${escHtml(post.title)}
           </div>
-          <div style="font-size:var(--fs-sm); color:var(--text-secondary); margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-            ${escHtml(post.location)} · ${escHtml(post.meet_time || '오늘')}${distText}
+          <div class="v2-tag-group">
+            <span class="v2-tag">⏰ ${escHtml(post.meet_time || '오늘')}</span>
+            <span class="v2-tag">📍 ${escHtml(post.location)}${distText}</span>
           </div>
-          <div style="display:flex; align-items:center; gap:6px; margin-top:6px;">
-            <span style="width:7px; height:7px; border-radius:50%; background:#287D62; display:inline-block; flex-shrink:0;"></span>
-            <span style="font-size:var(--fs-xs); font-weight:600; color:#287D62;">${authorTier.tier === 5 ? '👑 ' : ''}${escHtml(authorTier.name)} · ${authorTier.displayTemp}°C</span>
+          <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
+            <span style="font-size:13px; line-height:1;">${escHtml(authorAvatar)}</span>
+            <span style="font-size:var(--fs-xs); font-weight:700; color:#4E5968;">${authorTier.tier === 5 ? '👑 ' : ''}${escHtml(authorTier.name)}</span>
+            ${renderSeedTempBadge(authorRawTemp)}
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #F2F4F3;">
             <div style="display:flex; align-items:center; gap:5px;">
@@ -5562,16 +5606,24 @@
     function renderHomeTab() {
       const currentUser = DB.users[state.user_id] || { nickname: "학우" };
       const dailyGreeting = getDailyHomeGreeting();
+      const homeUnreadNotifs = (DB.notifications || []).filter(n => String(n.user_id) === String(state.user_id) && !n.is_read).length;
       return `
-        <!-- PC v2 헤더 (좌: 타이틀+안내 / 우: 검색) -->
+        <!-- PC v2 헤더 (좌: 타이틀+안내 / 우: 검색 + 알림 벨) -->
         <div class="tk-pc-home-header pc-v2-home-head">
           <div style="min-width:0; flex:1;">
             <h1 class="tk-page-title" style="margin:0 0 4px;">${escHtml(dailyGreeting.pc)}</h1>
             <div style="font-size:var(--fs-sm); font-weight:500; color:var(--text-secondary);">${escHtml(COPY.blindNotice)}</div>
           </div>
-          <div class="tk-search-box" style="width:240px; flex-shrink:0; height:44px; border-radius:var(--radius-input); background:#FFFFFF; border:1px solid #E5E8EB;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4E5968" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input id="home-search-input" type="text" placeholder="번개 검색" value="${escHtml(state.search_q)}" oninput="handleHomeSearchInput(this.value)" />
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <div class="tk-search-box" style="width:220px; height:44px; border-radius:var(--radius-input); background:#FFFFFF; border:1px solid #E5E8EB;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4E5968" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+              <input id="home-search-input" type="text" placeholder="번개 검색" value="${escHtml(state.search_q)}" oninput="handleHomeSearchInput(this.value)" />
+              <span class="pc-kbd">/</span>
+            </div>
+            <button type="button" onclick="toggleNotificationsModal()" title="${homeUnreadNotifs > 0 ? `알림 · 새 알림 ${homeUnreadNotifs}개` : '알림'}" aria-label="알림" style="position:relative; width:44px; height:44px; border-radius:12px; border:1px solid #E5E8EB; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#191F28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>
+              ${homeUnreadNotifs > 0 ? `<span style="position:absolute; top:9px; right:9px; width:8px; height:8px; border-radius:50%; background:#F04452; border:1.5px solid #FFFFFF;"></span>` : ''}
+            </button>
           </div>
         </div>
 
@@ -11106,6 +11158,49 @@
       }
       return false;
     };
+
+    function focusHomeSearchBar() {
+      if (state.nav_tab !== "홈" || state.active_modal) {
+        state.active_modal = null;
+        state.nav_tab = "홈";
+        render();
+      }
+      setTimeout(() => {
+        const el = document.getElementById("home-search-input");
+        if (el) { el.focus(); el.select(); }
+      }, 40);
+    }
+
+    // PC 7 · 컴퓨터 키보드 단축키 (/, N, 1~6, Esc)
+    document.addEventListener("keydown", (e) => {
+      if (!state || !state.user_id) return;
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+      const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+      if (e.key === "Escape") {
+        if (state._tt_sheet && typeof closeTimetableSheet === "function") { closeTimetableSheet(); return; }
+        if (state.confirm_dialog && typeof closeConfirmDialog === "function") { closeConfirmDialog(); return; }
+        if (state.profile_sec) { state.profile_sec = null; render(); return; }
+        if (state.active_modal) { state.active_modal = null; render(); return; }
+        return;
+      }
+      if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        focusHomeSearchBar();
+      } else if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        state.active_modal = "create";
+        render();
+      } else if (e.key >= "1" && e.key <= "6") {
+        const tabMap = { "1": "홈", "2": "지도", "3": "채팅", "4": "광장", "5": "학식", "6": "마이" };
+        const dest = tabMap[e.key];
+        if (dest === "학식" && typeof openCafeteriaModal === "function") {
+          openCafeteriaModal();
+        } else if (dest && typeof switchTab === "function") {
+          switchTab(dest);
+        }
+      }
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
