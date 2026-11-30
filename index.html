@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv9" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv10" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -3356,12 +3356,6 @@
               <span class="side-logo-text" style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.03em;">울대모</span>
             </div>
 
-            <button type="button" class="side-search-btn" onclick="focusHomeSearchBar()" title="번개 검색 (단축키 /)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-              <span style="flex:1; text-align:left;">번개 검색</span>
-              <span class="pc-kbd">/</span>
-            </button>
-
             <nav class="side-nav">
               ${pcNavItems.map(n => `
                 <button class="side-nav-btn ${n.on ? 'active' : ''}" data-nav-key="${n.key}" onclick="${n.action}">
@@ -4607,12 +4601,6 @@
       { key: "보드게임", val: "🧩 보드게임", label: "보드게임" }
     ];
 
-    function scrollCategoryStrip(btnEl, dir) {
-      const shell = btnEl && btnEl.closest(".cat-scroll-shell");
-      const grid = shell && shell.querySelector(".cat-grid");
-      if (grid) grid.scrollBy({ left: dir * 220, behavior: "smooth" });
-    }
-
     function renderCategoryChips(targetKey) {
       const defaultCats = ["전체", ...UNIFIED_CATEGORIES.map(c => c.key)];
       const registeredCats = new Set();
@@ -4629,7 +4617,6 @@
 
       return `
         <div class="cat-scroll-shell">
-          <button type="button" class="cat-scroll-arrow prev" onclick="scrollCategoryStrip(this, -1)" aria-label="이전 카테고리">‹</button>
           <div class="cat-scroll-wrap fade-scroll-wrap ${targetKey === 'home_cat' ? 'on-bg' : ''}">
             <div class="cat-grid" onwheel="if(Math.abs(event.deltaY)>Math.abs(event.deltaX)){event.preventDefault(); this.scrollLeft+=event.deltaY;}">
               ${allCats.map(c => {
@@ -4642,7 +4629,6 @@
               }).join("")}
             </div>
           </div>
-          <button type="button" class="cat-scroll-arrow next" onclick="scrollCategoryStrip(this, 1)" aria-label="다음 카테고리">›</button>
         </div>
       `;
     }

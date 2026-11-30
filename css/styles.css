@@ -5322,30 +5322,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   background: rgba(255, 255, 255, 0.22);
   color: #FFFFFF;
 }
-.side-search-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 40px;
-  padding: 0 12px;
-  margin-bottom: 14px;
-  border-radius: 12px;
-  border: 1px solid #E5E8EB;
-  background: #F7F9F8;
-  color: #6B7684;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color var(--d2) ease, background var(--d2) ease;
-}
-.side-search-btn:hover {
-  border-color: #C5E6D6;
-  background: #FFFFFF;
-  color: #191F28;
-}
-
-/* PC 1 카테고리 칩 가로 스크롤 페이드 + ‹ › 화살표 버튼 */
+/* PC 1 카테고리 칩 가로 스크롤 (페이드, 마우스 휠로 가로 이동) */
 .cat-scroll-shell {
   position: relative;
   display: flex;
@@ -5355,28 +5332,6 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   flex: 1;
   min-width: 0;
 }
-.cat-scroll-arrow {
-  display: none;
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 5;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 1px solid #E5E8EB;
-  background: rgba(255, 255, 255, 0.96);
-  color: #191F28;
-  font-size: 16px;
-  font-weight: 800;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  box-shadow: 0 3px 10px rgba(25, 31, 40, 0.1);
-  transition: opacity var(--d2) ease, transform var(--press) ease, border-color var(--d2) ease;
-}
-.cat-scroll-arrow.prev { left: 2px; }
-.cat-scroll-arrow.next { right: 2px; }
 
 /* PC 7: 마우스 있는 기기에서만 hover 리프트 (터치 기기 끈적임 방지) */
 @media (hover: hover) and (pointer: fine) {
@@ -5387,13 +5342,6 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
     transform: translateY(-2px);
     border-color: #287D62 !important;
     box-shadow: 0 8px 22px rgba(40, 125, 98, 0.10);
-  }
-  .cat-scroll-shell:hover .cat-scroll-arrow {
-    display: inline-flex;
-  }
-  .cat-scroll-arrow:hover {
-    border-color: #287D62;
-    color: #287D62;
   }
   .btn:active,
   .cat-btn:active,
@@ -5449,7 +5397,6 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
     cursor: pointer;
   }
   .side-logo-text,
-  .side-search-btn,
   .side-user-meta,
   .side-create-label,
   .pc-kbd {
