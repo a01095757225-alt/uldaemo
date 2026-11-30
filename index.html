@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv13" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv14" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -8453,13 +8453,10 @@
       const subTab = state.roulette_subtab || "wheel";
 
       return `
-        <div class="uldaemo-card" style="margin-bottom:20px; border:1px solid #E5EAE7; box-shadow:0 2px 10px rgba(0,0,0,0.03);">
-          <!-- 섹션 전환 탭: 기본은 룰렛 1종만 노출, 출석 스탬프 / 리워드 지갑은 탭으로 분리 -->
-          <div style="display:flex; gap:6px; margin-bottom:16px; background:#F7F9F8; padding:4px; border-radius:var(--radius-btn);">
-            <button type="button" onclick="state.roulette_subtab='wheel'; render();" style="flex:1; min-height:44px; border:none; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:800; cursor:pointer; background:${subTab === 'wheel' ? '#FFFFFF' : 'transparent'}; color:${subTab === 'wheel' ? 'var(--text-primary)' : 'var(--text-secondary)'}; box-shadow:${subTab === 'wheel' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none'};">룰렛</button>
-            <button type="button" onclick="state.roulette_subtab='stamp'; render();" style="flex:1; min-height:44px; border:none; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:800; cursor:pointer; background:${subTab === 'stamp' ? '#FFFFFF' : 'transparent'}; color:${subTab === 'stamp' ? 'var(--text-primary)' : 'var(--text-secondary)'}; box-shadow:${subTab === 'stamp' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none'};">출석 스탬프</button>
-            <button type="button" onclick="state.roulette_subtab='wallet'; render();" style="flex:1; min-height:44px; border:none; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:800; cursor:pointer; background:${subTab === 'wallet' ? '#FFFFFF' : 'transparent'}; color:${subTab === 'wallet' ? 'var(--text-primary)' : 'var(--text-secondary)'}; box-shadow:${subTab === 'wallet' ? '0 1px 4px rgba(0,0,0,0.08)' : 'none'};">리워드 지갑</button>
-          </div>
+        <div class="${subTab === 'wheel' ? 'rl-shell' : 'uldaemo-card'}" style="margin-bottom:20px; ${subTab === 'wheel' ? '' : 'border:1px solid #E5EAE7; box-shadow:0 2px 10px rgba(0,0,0,0.03);'}">
+          ${subTab !== 'wheel' ? `
+            <button type="button" class="rl-back" onclick="state.roulette_subtab='wheel'; render();">‹ 룰렛으로 돌아가기</button>
+          ` : ''}
 
           ${subTab === 'stamp' ? `
             <div>
@@ -8537,52 +8534,61 @@
               </div>
             </div>
           ` : `
-            <div class="rl-wrap">
-              <!-- Figma FLOW 6 · 메뉴 룰렛: 머리말 + 모드 토글 -->
-              <div class="rl-head">
-                <div>
-                  <div class="rl-title">${mode === 'reward' ? '리워드 룰렛' : '메뉴 룰렛'}</div>
-                  <div class="rl-sub">${mode === 'reward' ? `티켓 ${st.coffeeTickets}장 남음 · 부스트권·개설권을 받아요` : '오늘 뭐 먹지? 돌려서 정해요'}</div>
+            <div class="rl-wrap rl-v3">
+              <!-- Figma v4 · 룰렛: 초록 무대 + 전구 테두리 원판 + 결과 카드 -->
+              <div class="rl-stage-card">
+                <div class="rl-head">
+                  <div>
+                    <div class="rl-title">${mode === 'reward' ? '리워드 룰렛' : '오늘 뭐 먹지?'}</div>
+                    <div class="rl-sub">${mode === 'reward' ? `티켓 ${st.coffeeTickets}장 · 1장으로 한 번 돌려요` : '돌리면 바로 밥약까지 이어져요'}</div>
+                  </div>
+                  <div class="rl-mode" role="tablist" aria-label="룰렛 종류">
+                    <button type="button" class="${mode === 'menu' ? 'on' : ''}" onclick="state.roulette_mode='menu'; resetRouletteResultState(); render();">메뉴</button>
+                    <button type="button" class="${mode === 'reward' ? 'on' : ''}" onclick="state.roulette_mode='reward'; resetRouletteResultState(); render();">리워드</button>
+                  </div>
                 </div>
-                <div class="rl-mode" role="tablist" aria-label="룰렛 종류">
-                  <button type="button" class="${mode === 'menu' ? 'on' : ''}" onclick="state.roulette_mode='menu'; resetRouletteResultState(); render();">${uIcon('food-rice', 16)} 메뉴</button>
-                  <button type="button" class="${mode === 'reward' ? 'on' : ''}" onclick="state.roulette_mode='reward'; resetRouletteResultState(); render();">${uIcon('rw-gift', 16)} 리워드</button>
-                </div>
-              </div>
 
-              ${mode === 'menu' ? `
-                <div class="rl-chips h-scroll-row">
-                  ${[
-                    { k: 'all', label: '전체' },
-                    { k: 'solo', label: '혼밥·학식' },
-                    { k: 'group', label: '맛집' },
-                    { k: 'soup', label: '국물' },
-                    { k: 'cafe', label: '카페' },
-                    { k: 'custom', label: '직접 입력' }
-                  ].map(t => `<button type="button" class="rl-chip ${curTheme === t.k ? 'on' : ''}" onclick="changeMenuTheme('${t.k}')">${t.label}</button>`).join("")}
-                  ${curTheme !== 'custom' ? `<button type="button" class="rl-chip is-shuffle" onclick="shuffleMenuRoulette()" aria-label="다른 메뉴로 섞기">🎲 섞기</button>` : ''}
-                </div>
-              ` : ''}
+                ${mode === 'menu' ? `
+                  <div class="rl-chips h-scroll-row">
+                    ${[
+                      { k: 'all', label: '전체' },
+                      { k: 'solo', label: '혼밥·학식' },
+                      { k: 'group', label: '맛집' },
+                      { k: 'soup', label: '국물' },
+                      { k: 'cafe', label: '카페' },
+                      { k: 'custom', label: '직접 입력' }
+                    ].map(t => `<button type="button" class="rl-chip ${curTheme === t.k ? 'on' : ''}" onclick="changeMenuTheme('${t.k}')">${t.label}</button>`).join("")}
+                    ${curTheme !== 'custom' ? `<button type="button" class="rl-chip" onclick="shuffleMenuRoulette()" aria-label="다른 메뉴로 섞기">섞기</button>` : ''}
+                  </div>
+                ` : ''}
 
-              <div class="rl-stage-wrap">
                 <div class="roulette-stage rl-stage">
+                  <svg class="rl-ring" viewBox="0 0 300 300" aria-hidden="true">
+                    <circle cx="150" cy="150" r="150" fill="#174F3E"/><circle cx="150" cy="150" r="133" fill="#1F6A52"/>
+                    ${Array.from({ length: 16 }, (_, i) => { const a = (i * 22.5 - 90) * Math.PI / 180; return `<circle class="rl-bulb ${i % 2 ? 'is-warm' : ''}" style="animation-delay:${(i % 4) * 0.12}s" cx="${(150 + 141.5 * Math.cos(a)).toFixed(2)}" cy="${(150 + 141.5 * Math.sin(a)).toFixed(2)}" r="4.2"/>`; }).join("")}
+                  </svg>
                   <div id="uldaemo-roulette-pin" class="roulette-pin rl-pin" aria-hidden="true">
-                    <svg width="26" height="24" viewBox="0 0 26 24" fill="none"><path d="M13 23L2.2 4.6C1.2 2.9 2.4 1 4.4 1h17.2c2 0 3.2 1.9 2.2 3.6L13 23z" fill="#287D62" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>
+                    <svg width="34" height="40" viewBox="0 0 34 40" fill="none"><path d="M17 39C11 30 3 24 3 15.5a14 14 0 0 1 28 0C31 24 23 30 17 39z" fill="#FFFFFF"/><circle cx="17" cy="15" r="6" fill="#287D62"/></svg>
                   </div>
                   <div id="uldaemo-roulette-wheel" class="roulette-wheel rl-wheel" style="transform:rotate(${_currentWheelDeg}deg);">
-                    ${Array.from({ length: 12 }, (_, i) => `<span class="rl-peg" style="transform: rotate(${i * 30}deg) translateY(calc(var(--rl-r) * -1 + 9px));"></span>`).join("")}
+                    <svg class="rl-disc" viewBox="0 0 252 252" aria-hidden="true">
+                      ${items.map((_, idx) => {
+                        const a0 = (-90 + idx * 60) * Math.PI / 180, a1 = (-30 + idx * 60) * Math.PI / 180;
+                        const isWin = state.last_roulette_result && state.last_roulette_win_idx === idx;
+                        const fill = isWin ? '#F6D46B' : (idx % 2 ? '#EEF8F3' : '#FFFFFF');
+                        return `<path d="M126 126L${(126 + 126 * Math.cos(a0)).toFixed(2)} ${(126 + 126 * Math.sin(a0)).toFixed(2)}A126 126 0 0 1 ${(126 + 126 * Math.cos(a1)).toFixed(2)} ${(126 + 126 * Math.sin(a1)).toFixed(2)}Z" fill="${fill}" stroke="#DDF0E7" stroke-width="1.5"/>`;
+                      }).join("")}
+                    </svg>
                     ${items.map((it, idx) => {
                       const angle = idx * 60 + 30 - 90;
                       const rawTxt = String(it.short || it.label || "").replace(/^[^\w가-힣+]+/, "").split("(")[0].trim();
                       const shortTxt = rawTxt.split("·")[0].trim().slice(0, 6);
                       const counterDeg = -(angle + _currentWheelDeg);
-                      const isDarkSlice = (idx % 2 === 0);
-                      const emo = getRouletteItemIcon(it, mode, 28);
                       const isWin = state.last_roulette_win_idx === idx && state.last_roulette_result;
                       return `
                         <div class="roulette-label rl-label" style="transform: rotate(${angle}deg) translate(var(--rl-label-r), 0);">
-                          <div class="roulette-label-inner rl-label-inner ${isDarkSlice ? 'is-dark' : ''} ${isWin ? 'is-winner' : ''}" data-base-angle="${angle}" style="transform: translate(-50%, -50%) rotate(${counterDeg}deg);">
-                            <span class="rl-emo" aria-hidden="true">${emo}</span>
+                          <div class="roulette-label-inner rl-label-inner ${isWin ? 'is-winner' : ''}" data-base-angle="${angle}" style="transform: translate(-50%, -50%) rotate(${counterDeg}deg);">
+                            <span class="rl-emo" aria-hidden="true">${getRouletteItemIcon(it, mode, 34)}</span>
                             <span class="rl-txt">${escHtml(shortTxt)}</span>
                           </div>
                         </div>
@@ -8591,46 +8597,59 @@
                   </div>
                   <button id="uldaemo-roulette-center-btn" class="roulette-center-btn rl-hub" onclick="spinRouletteWheel()" aria-label="룰렛 돌리기">
                     ${state.last_roulette_result && state.last_roulette_win_idx != null && items[state.last_roulette_win_idx]
-                      ? `<span class="rl-hub-emo">${getRouletteItemIcon(items[state.last_roulette_win_idx], mode, 44)}</span>`
-                      : `<span class="rl-hub-go">GO</span>`}
+                      ? `<span class="rl-hub-emo">${getRouletteItemIcon(items[state.last_roulette_win_idx], mode, 46)}</span>`
+                      : `<span class="rl-hub-go">START</span>`}
                   </button>
                 </div>
+
+                ${state.last_roulette_result ? `
+                  <p class="rl-caption">룰렛이 멈춘 칸이 노랗게 빛나요</p>
+                ` : `
+                  <button type="button" class="rl-btn-ondark" onclick="spinRouletteWheel()">${mode === 'reward' ? `리워드 룰렛 돌리기 · 티켓 ${st.coffeeTickets}장` : '룰렛 돌리기'}</button>
+                  <p class="rl-caption">${mode === 'reward' ? '부스트권 · 추가 개설권 · 매너온도 보너스를 받아요' : '무료 · 몇 번이든 다시 돌릴 수 있어요'}</p>
+                `}
               </div>
 
               ${mode === 'menu' && curTheme === 'custom' ? `
-                <div class="rl-custom-grid">
-                  ${items.map((it, i) => `
-                    <label class="rl-custom-slot">
-                      <span>${circledNums[i]}</span>
-                      <input type="text" value="${escHtml(it.label)}" maxlength="12" aria-label="${i + 1}번 칸 메뉴" onchange="updateCustomMenuSlot(${i}, this.value)" />
-                    </label>
-                  `).join("")}
+                <div class="rl-custom-card">
+                  <div class="rl-custom-title">룰렛 칸 직접 채우기</div>
+                  <div class="rl-custom-grid">
+                    ${items.map((it, i) => `
+                      <label class="rl-custom-slot">
+                        <span>${circledNums[i]}</span>
+                        <input type="text" value="${escHtml(it.label)}" maxlength="12" aria-label="${i + 1}번 칸 메뉴" onchange="updateCustomMenuSlot(${i}, this.value)" />
+                      </label>
+                    `).join("")}
+                  </div>
                 </div>
               ` : ''}
 
               ${state.last_roulette_result ? `
-                <div class="rl-result" aria-live="polite">
+                <div class="rl-result-card" aria-live="polite">
+                  <span class="rl-result-icwrap">${mode === 'menu' && state.last_roulette_menu ? getRouletteItemIcon(state.last_roulette_menu, mode, 40) : getRouletteItemIcon(items[state.last_roulette_win_idx], mode, 40)}</span>
                   ${mode === 'menu' && state.last_roulette_menu ? `
                     <div class="rl-result-kicker">오늘의 메뉴는</div>
-                    <div class="rl-result-name">${escHtml(String(state.last_roulette_menu.label || "").replace(/^[^\w가-힣]+/, ""))} <span class="rl-result-ic" aria-hidden="true">${getRouletteItemIcon(state.last_roulette_menu, mode, 34)}</span></div>
-                    <div class="rl-result-desc">${escHtml(state.last_roulette_menu.full || "")}${state.last_roulette_menu.loc ? ` · ${escHtml(state.last_roulette_menu.loc)}` : ""}</div>
+                    <div class="rl-result-name">${escHtml(String(state.last_roulette_menu.label || "").replace(/^[^\w가-힣]+/, ""))}</div>
+                    <div class="rl-result-desc">${escHtml(state.last_roulette_menu.full || "")}</div>
                   ` : `
                     <div class="rl-result-kicker">당첨!</div>
-                    <div class="rl-result-name is-reward">${escHtml(state.last_roulette_result)}</div>
+                    <div class="rl-result-name is-reward">${escHtml(String(state.last_roulette_result).replace(/^[^\w가-힣]+\s*/, ""))}</div>
                     ${state.last_roulette_desc ? `<div class="rl-result-desc">${escHtml(state.last_roulette_desc)}</div>` : ""}
                   `}
+                  <div class="rl-actions">
+                    <button type="button" class="rl-btn-secondary" onclick="spinRouletteWheel()">다시 돌리기</button>
+                    ${mode === 'menu' && state.last_roulette_menu
+                      ? `<button type="button" class="rl-btn-primary" onclick="openMeetupFromRouletteMenu()">이 메뉴로 밥약 열기</button>`
+                      : `<button type="button" class="rl-btn-primary" onclick="state.roulette_subtab='wallet'; render();">리워드 지갑 보기</button>`}
+                  </div>
                 </div>
-                <div class="rl-actions">
-                  <button type="button" class="rl-btn-secondary" onclick="spinRouletteWheel()">다시 돌리기</button>
-                  ${mode === 'menu' && state.last_roulette_menu
-                    ? `<button type="button" class="rl-btn-primary" onclick="openMeetupFromRouletteMenu()">🍚 이 메뉴로 밥약 열기</button>`
-                    : `<button type="button" class="rl-btn-primary" onclick="state.roulette_subtab='wallet'; render();">리워드 지갑 보기</button>`}
-                </div>
-              ` : `
-                <div class="rl-actions">
-                  <button type="button" class="rl-btn-primary is-full" onclick="spinRouletteWheel()">${mode === 'reward' ? `🎁 리워드 룰렛 돌리기 · 티켓 ${st.coffeeTickets}장` : '룰렛 돌리기 (무료)'}</button>
-                </div>
-              `}
+              ` : ''}
+
+              <div class="rl-links">
+                <button type="button" onclick="state.roulette_subtab='stamp'; render();">출석 스탬프 ›</button>
+                <span aria-hidden="true">·</span>
+                <button type="button" onclick="state.roulette_subtab='wallet'; render();">리워드 지갑 ›</button>
+              </div>
             </div>
           `}
         </div>
@@ -8696,10 +8715,6 @@
         ? myPollsAll
         : (curPollFilter === "custom" ? customPollsAll : allPolls);
       const talks = (DB.plaza_talks || []).filter(t => t && !isPlazaTalkExpired(t) && !isUserBlocked(t.author_id));
-      const visibleLimit = Math.max(1, Number(state.polls_visible_cnt || 1));
-      const visiblePolls = polls.slice(0, visibleLimit);
-      const hiddenCount = Math.max(0, polls.length - visiblePolls.length);
-      const isExpanded = visibleLimit > 1 || curPollFilter !== "all";
 
       return `
         <div class="tk-plaza-wrap">
@@ -8731,7 +8746,7 @@
                 <span class="v2-sc-ic">${uIcon("pl-balance", 30)}</span>
                 <span style="min-width:0; text-align:left;">
                   <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">밸런스 게임</span>
-                  <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">투표 ${allPolls.length}개 · 골라 보기</span>
+                  <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">투표 ${allPolls.length}개</span>
                 </span>
               </button>
             ` : `
@@ -8752,125 +8767,110 @@
             </button>
           </div>
 
-          <!-- 세그먼트 서브 탭: 밸런스 게임 vs 룰렛 · 메뉴추천 -->
-          <div class="v2-seg-tabs" style="margin-bottom:16px;">
-            <button type="button" class="v2-seg-btn ${state.plaza_view==='balance' ? 'active' : ''}" onclick="state.plaza_view='balance'; render();">
-              밸런스 게임
-            </button>
-            <button type="button" class="v2-seg-btn ${state.plaza_view==='roulette' ? 'active' : ''}" onclick="state.plaza_view='roulette'; render();">
-              룰렛 · 메뉴추천
-            </button>
-          </div>
-
           ${state.plaza_view === 'roulette' ? `<div id="plaza-roulette-card-wrap">${renderStampAndRouletteCard()}</div>` : `
-            ${isExpanded || customPollsAll.length > 0 ? `
-              <div style="display:flex; align-items:center; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:12px;">
-                ${[
-                  { k: "all", lbl: `전체 ${allPolls.length}` },
-                  { k: "custom", lbl: `학우 투표 ${customPollsAll.length}` },
-                  { k: "mine", lbl: `내가 만든 투표 ${myPollsAll.length}` }
-                ].map(f => {
-                  const on = curPollFilter === f.k;
+            ${(() => {
+              // Figma v4 · 밸런스: 큰 VS 카드 1장 + 다른 투표는 가로 카드로
+              const pollStats = (p) => {
+                const va = (p.votes_a || []).length, vb = (p.votes_b || []).length, total = va + vb;
+                const myPick = (p.votes_a || []).includes(state.user_id) ? "A" : ((p.votes_b || []).includes(state.user_id) ? "B" : null);
+                const pctA = total === 0 ? 50 : Math.round((va / total) * 100);
+                return { va, vb, total, myPick, pctA, pctB: 100 - pctA, revealed: Boolean(myPick) && total >= 5 };
+              };
+              const featured = polls.find(p => Number(p.id) === Number(state.plaza_focus_poll_id)) || polls[0] || null;
+              const others = polls.filter(p => p !== featured);
+              const cleanOptText = (label) => String(label || "").replace(/^[^\w가-힣]+\s*/, "").trim() || String(label || "");
+
+              const featuredHtml = !featured ? `
+                <div class="bl-empty">
+                  <div class="bl-empty-title">${curPollFilter === 'mine' ? '아직 내가 만든 밸런스 투표가 없어요' : '아직 등록된 학우 투표가 없어요'}</div>
+                  <button type="button" class="bl-empty-btn" onclick="openCreatePollModal()">+ 첫 투표 만들기</button>
+                </div>
+              ` : (() => {
+                const p = featured;
+                const s = pollStats(p);
+                const cleanQ = String(p.question || "").replace(/^⚖️\s*/, "").trim();
+                const isFeaturedCycle = Number(p.id) === Number(cycleInfo.activePollId);
+                const isCustomPoll = !rotatingIds.has(Number(p.id));
+                const canDeletePoll = isCustomPoll && (String(p.author_id || "") === String(state.user_id) || isCurrentUserAdmin());
+                const voters = [...(p.votes_a || []), ...(p.votes_b || [])].slice(-3);
+                const tileHtml = (k, label, pct) => {
+                  const picked = s.myPick === k;
                   return `
-                    <button type="button" onclick="state.plaza_poll_filter='${f.k}'; state.polls_visible_cnt=${f.k === 'all' ? 1 : 3}; render();" style="height:34px; padding:0 13px; border-radius:999px; border:${on ? '1.5px solid #287D62' : '1px solid #E5E8EB'}; background:${on ? '#EEF8F3' : '#FFFFFF'}; color:${on ? '#1F6A52' : '#6B7684'}; font-size:var(--fs-xs); font-weight:${on ? '800' : '600'}; cursor:pointer; flex-shrink:0;">
-                      ${f.lbl}
+                    <button type="button" class="bl-tile ${k === 'A' ? 'is-a' : 'is-b'} ${picked ? 'is-picked' : ''} ${s.revealed ? 'is-revealed' : ''}" onclick="voteBalancePoll(${p.id}, '${k}')" aria-pressed="${picked}">
+                      ${s.revealed ? `<span class="bl-fill" style="height:${pct}%;"></span>` : ''}
+                      <span class="bl-tile-top">
+                        <span class="bl-letter">${k}</span>
+                        ${picked ? '<span class="bl-mine">내 선택</span>' : ''}
+                      </span>
+                      <span class="bl-opt">${escHtml(cleanOptText(label))}</span>
+                      <span class="bl-tile-foot">${s.revealed ? `<b class="bl-pct">${pct}%</b>` : (picked ? '<span class="bl-hint">결과 공개 대기</span>' : '<span class="bl-hint">탭해서 고르기</span>')}</span>
                     </button>
                   `;
-                }).join("")}
-              </div>
-            ` : ""}
+                };
+                return `
+                  <div class="bl-card ${isFeaturedCycle ? 'is-cycle' : ''}">
+                    <div class="bl-meta">
+                      <span class="bl-badge">${isFeaturedCycle ? escHtml(COPY.balanceCycleBadge) : (isCustomPoll ? '학우가 만든 투표' : '지난 밸런스')}</span>
+                      <span style="display:inline-flex; align-items:center; gap:6px;">
+                        <span class="bl-time">${isFeaturedCycle ? `⏱ ${escHtml(cycleInfo.countdownText)}` : escHtml(p.tag || '밸런스')}</span>
+                        ${canDeletePoll ? `<button type="button" class="bl-del" onclick="deleteBalancePoll(${p.id})">삭제</button>` : ''}
+                      </span>
+                    </div>
+                    <h2 class="bl-q">${escHtml(cleanQ)}</h2>
+                    <div class="bl-vs-row">
+                      ${tileHtml('A', p.opt_a, s.pctA)}
+                      <span class="bl-vs" aria-hidden="true">VS</span>
+                      ${tileHtml('B', p.opt_b, s.pctB)}
+                    </div>
+                    <div class="bl-foot">
+                      <span class="bl-people">
+                        ${voters.length ? `<span class="bl-avs">${voters.map(uid => `<span class="bl-av">${escHtml(String(((DB.users[uid] || {}).avatar) || "🙂").split(" ")[0])}</span>`).join("")}</span>` : ''}
+                        <span>${s.total < 5 ? `${s.total}명 참여 · ${Math.max(1, 5 - s.total)}명 더 모이면 공개` : `${s.total}명 참여`}</span>
+                      </span>
+                      ${renderReplyButton('p', p)}
+                    </div>
+                    ${renderReplyThread('p', p)}
+                  </div>
+                `;
+              })();
 
-            ${visiblePolls.length === 0 ? `
-              <div style="background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-card); padding:24px 16px; margin-bottom:16px; text-align:center;">
-                <div style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary); margin-bottom:4px;">${curPollFilter === 'mine' ? '아직 내가 만든 밸런스 투표가 없어요' : '아직 등록된 학우 투표가 없어요'}</div>
-                <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-bottom:12px;">원하는 주제로 첫 밸런스 투표를 만들어보세요!</div>
-                <button type="button" class="btn btn-primary" style="width:auto; padding:0 18px; min-height:40px;" onclick="openCreatePollModal()">+ 새 밸런스 투표 만들기</button>
-              </div>
-            ` : visiblePolls.map(p => {
-              const va = (p.votes_a || []).length;
-              const vb = (p.votes_b || []).length;
-              const total = va + vb;
-              const myPick = (p.votes_a || []).includes(state.user_id) ? "A" : ((p.votes_b || []).includes(state.user_id) ? "B" : null);
-              const pctA = total === 0 ? 50 : Math.round((va / total) * 100);
-              const pctB = total === 0 ? 50 : (100 - pctA);
-              const cleanQ = String(p.question || "").replace(/^⚖️\s*/, "").trim();
-              const progressPct = total >= 5 ? pctA : Math.min(100, Math.round((total / 5) * 100));
-              const isFeaturedCycle = Number(p.id) === Number(cycleInfo.activePollId);
-              const isCustomPoll = !rotatingIds.has(Number(p.id));
-              const canDeletePoll = isCustomPoll && (String(p.author_id || "") === String(state.user_id) || isCurrentUserAdmin());
+              const filterHtml = (customPollsAll.length > 0 || curPollFilter !== 'all') ? `
+                <div class="bl-filters h-scroll-row">
+                  ${[
+                    { k: "all", lbl: `전체 ${allPolls.length}` },
+                    { k: "custom", lbl: `학우 투표 ${customPollsAll.length}` },
+                    { k: "mine", lbl: `내가 만든 ${myPollsAll.length}` }
+                  ].map(f => `<button type="button" class="bl-filter ${curPollFilter === f.k ? 'on' : ''}" onclick="state.plaza_poll_filter='${f.k}'; state.plaza_focus_poll_id=null; render();">${f.lbl}</button>`).join("")}
+                </div>
+              ` : '';
+
+              const railHtml = others.length ? `
+                <div class="bl-rail h-scroll-row">
+                  ${others.map(p => {
+                    const s = pollStats(p);
+                    const q = String(p.question || "").replace(/^⚖️\s*/, "").trim();
+                    return `
+                      <button type="button" class="bl-mini" onclick="state.plaza_focus_poll_id=${Number(p.id)}; render(); const c=document.querySelector('.bl-card'); if(c) c.scrollIntoView({behavior:'smooth', block:'start'});">
+                        <span class="bl-mini-q">${escHtml(q)}</span>
+                        ${s.revealed ? `
+                          <span class="bl-split"><i style="width:${s.pctA}%"></i><i></i></span>
+                          <span class="bl-split-lbl"><b>A ${s.pctA}%</b><span>B ${s.pctB}%</span></span>
+                        ` : `<span class="bl-mini-cta">${s.myPick ? `내 선택 완료 · ${s.total}/5명` : '투표하고 결과 보기'}</span>`}
+                      </button>
+                    `;
+                  }).join("")}
+                </div>
+              ` : '';
 
               return `
-                <div style="background:#FFFFFF; border:1.5px solid ${isFeaturedCycle ? '#C5E6D6' : '#E5E8EB'}; border-radius:var(--radius-card); padding:20px; margin-bottom:16px;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
-                    <span style="font-size:var(--fs-sm); font-weight:800; color:#287D62;">${isFeaturedCycle ? escHtml(COPY.balanceCycleBadge) : (isCustomPoll ? '학우가 만든 투표' : '지난 밸런스')}</span>
-                    <div style="display:inline-flex; align-items:center; gap:8px;">
-                      ${isFeaturedCycle ? `
-                        <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; background:#EEF8F3; padding:3px 9px; border-radius:var(--radius-chip);">${escHtml(cycleInfo.countdownText)}</span>
-                      ` : `
-                        <span style="font-size:var(--fs-xs); font-weight:600; color:var(--text-secondary); background:#F4F6F8; padding:3px 9px; border-radius:999px;">${escHtml(p.tag || '밸런스')}</span>
-                      `}
-                      ${canDeletePoll ? `
-                        <button type="button" onclick="deleteBalancePoll(${p.id})" style="border:none; background:transparent; color:#C53030; font-size:var(--fs-xs); font-weight:700; cursor:pointer; padding:4px 6px; border-radius:8px;">삭제</button>
-                      ` : ""}
-                    </div>
-                  </div>
-                  <div style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); line-height:1.35; letter-spacing:-0.02em; margin-bottom:14px;">${escHtml(cleanQ)}</div>
-
-                  <!-- 모바일 1열 / 데스크톱 2열 A·B 카드 -->
-                  <div class="balance-ab-grid" style="margin-bottom:14px;">
-                    ${[['A', p.opt_a, pctA], ['B', p.opt_b, pctB]].map(([k, label, pct]) => {
-                      const picked = (myPick === k);
-                      const cleanOpt = String(label || "").replace(/^[^\w가-힣]+\s*/, "").trim() || label;
-                      return `
-                        <button type="button" class="balance-ab-card" onclick="voteBalancePoll(${p.id}, '${k}')" style="border-radius:var(--radius-card); padding:14px 16px; display:flex; flex-direction:column; justify-content:space-between; text-align:left; cursor:pointer; transition:all 0.16s ease; background:${picked ? '#EEF8F3' : '#F7F9F8'}; border:${picked ? '2px solid #287D62' : '2px solid transparent'};">
-                          <div style="display:flex; align-items:flex-start; gap:10px; width:100%;">
-                            <span style="width:32px; height:32px; border-radius:var(--radius-chip); background:${picked ? '#287D62' : '#FFFFFF'}; color:${picked ? '#FFFFFF' : 'var(--text-secondary)'}; font-size:var(--fs-md); font-weight:800; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${k}</span>
-                            <div style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); line-height:1.45; word-break:keep-all; overflow-wrap:break-word; flex:1;">
-                              ${escHtml(cleanOpt)}
-                            </div>
-                          </div>
-                          <div style="display:flex; justify-content:flex-end; align-items:center; width:100%; margin-top:10px;">
-                            ${myPick && total >= 5 ? `<span style="font-size:var(--fs-sm); font-weight:800; color:${picked ? '#287D62' : 'var(--text-secondary)'}; margin-right:6px;">${pct}%</span>` : ""}
-                            ${picked ? `
-                              <span style="display:inline-flex; align-items:center; height:26px; padding:0 11px; border-radius:var(--radius-chip); background:#287D62; color:#FFFFFF; font-size:var(--fs-xs); font-weight:700;">내 선택</span>
-                            ` : `
-                              <span style="font-size:var(--fs-xs); font-weight:600; color:var(--text-secondary);">선택</span>
-                            `}
-                          </div>
-                        </button>
-                      `;
-                    }).join("")}
-                  </div>
-
-                  <!-- 하단 게이지 & 참여 안내 -->
-                  <div style="height:8px; border-radius:4px; background:#E5E8EB; overflow:hidden; margin-bottom:8px;">
-                    <div style="width:${progressPct}%; height:100%; background:#287D62; border-radius:4px; transition:width 0.3s ease;"></div>
-                  </div>
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                    <span style="font-size:var(--fs-xs); color:var(--text-secondary); font-weight:500;">
-                      ${total < 5 ? `${Math.max(1, 5 - total)}명 더 투표하면 결과가 공개돼요 (현재 ${total}/5명)` : `총 ${total}명 참여 · A ${pctA}% vs B ${pctB}%`}
-                    </span>
-                    ${renderReplyButton('p', p)}
-                  </div>
-                  ${renderReplyThread('p', p)}
-                </div>
+                ${featuredHtml}
+                ${(others.length || filterHtml) ? `
+                  <div class="bl-others-head"><span>다른 밸런스</span><b>${others.length}개</b></div>
+                  ${filterHtml}
+                  ${railHtml}
+                ` : ''}
               `;
-            }).join("")}
-
-            ${polls.length > 1 ? `
-              <div style="display:flex; gap:8px; margin-bottom:18px;">
-                ${hiddenCount > 0 ? `
-                  <button type="button" style="flex:1; height:44px; border:1px solid #E5E8EB; border-radius:var(--radius-btn); background:#FFFFFF; color:#4E5968; font-size:var(--fs-sm); font-weight:700; cursor:pointer;" onclick="state.polls_visible_cnt=(Number(state.polls_visible_cnt||1)+3); render();">
-                    다른 밸런스 투표 더보기 (${Math.min(3, hiddenCount)} / ${hiddenCount}개 남음)
-                  </button>
-                ` : ""}
-                ${visibleLimit > 1 ? `
-                  <button type="button" style="height:44px; padding:0 16px; border:1px solid #E5E8EB; border-radius:var(--radius-btn); background:#F4F6F8; color:#4E5968; font-size:var(--fs-sm); font-weight:700; cursor:pointer; ${hiddenCount === 0 ? 'flex:1;' : 'flex-shrink:0;'}" onclick="state.polls_visible_cnt=1; render();">
-                    접기
-                  </button>
-                ` : ""}
-              </div>
-            ` : ""}
+            })()}
 
             <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:16px 0 10px;">
               <span style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary);">한줄 이야기</span>

@@ -6156,3 +6156,132 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   .cw-cat-btn.cat-btn { gap: 6px; }
 }
 .rl-mode button { display: inline-flex; align-items: center; gap: 4px; }
+
+/* =====================================================
+   Figma v4 · 룰렛 v3 (초록 무대 · 전구 테두리 · 결과 카드)
+   ===================================================== */
+.rl-shell { margin-bottom: 20px; }
+.rl-back { margin-bottom: 12px; border: none; background: none; padding: 6px 0; font-size: 13.5px; font-weight: 700; color: #287D62; cursor: pointer; }
+.rl-v3 { --rl-box: 316px; --rl-size: 252px; --rl-label-r: 80px; }
+.rl-v3 .rl-stage-card {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: 22px 20px; border-radius: 28px;
+  background: linear-gradient(160deg, #2E8E70 0%, #1A5B47 100%);
+  box-shadow: 0 14px 34px rgba(26, 91, 71, 0.28);
+}
+.rl-v3 .rl-head { width: 100%; margin: 0; align-items: flex-start; }
+.rl-v3 .rl-title { color: #FFFFFF; font-size: 22px; font-weight: 900; letter-spacing: -0.03em; }
+.rl-v3 .rl-sub { color: #DDF0E7; font-size: 12.5px; font-weight: 500; margin-top: 2px; }
+.rl-v3 .rl-mode { background: rgba(255, 255, 255, 0.14); }
+.rl-v3 .rl-mode button { color: #FFFFFF; }
+.rl-v3 .rl-mode button.on { background: #FFFFFF; color: #1F6A52; box-shadow: none; }
+.rl-v3 .rl-chips { width: 100%; margin: 0; }
+.rl-v3 .rl-chip { border: none; background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
+.rl-v3 .rl-chip.on { background: #FFFFFF; color: #1F6A52; }
+
+.rl-v3 .roulette-stage.rl-stage { position: relative; width: var(--rl-box); height: var(--rl-box); margin: 4px 0 0; border-radius: 50%; background: none; box-shadow: none; display: flex; align-items: center; justify-content: center; }
+.rl-v3 .rl-ring { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); filter: drop-shadow(0 10px 20px rgba(0,0,0,0.22)); }
+.rl-v3 .rl-bulb { fill: #FFFFFF; }
+.rl-v3 .rl-bulb.is-warm { fill: #F6D46B; }
+.rl-v3 .rl-stage:has(.rl-wheel.is-spinning) .rl-bulb { animation: rlBulb 0.48s steps(2, jump-none) infinite; }
+@keyframes rlBulb { 0% { opacity: 1; } 100% { opacity: 0.35; } }
+.rl-v3 .roulette-pin.rl-pin { top: -6px; width: 34px; height: 40px; z-index: 8; transform-origin: 50% 35%; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); }
+.rl-v3 .roulette-wheel.rl-wheel { position: relative; width: var(--rl-size); height: var(--rl-size); border: none; border-radius: 50%; background: none; box-shadow: none; z-index: 2; }
+.rl-v3 .roulette-wheel.rl-wheel::before { display: none; }
+.rl-v3 .rl-disc { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rl-v3 .roulette-label-inner.rl-label-inner { gap: 3px; color: #191F28; font-size: 11.5px; }
+.rl-v3 .roulette-label-inner.rl-label-inner .u-ic { --ic-a: #287D62; --ic-b: #DDF0E7; --ic-d: #1F6A52; --ic-w: #FFFFFF; }
+.rl-v3 .roulette-label-inner.rl-label-inner.is-winner { padding: 0; background: transparent; box-shadow: none; transform-origin: center; }
+.rl-v3 .roulette-label-inner.rl-label-inner.is-winner .rl-txt { color: #191F28 !important; font-weight: 900; }
+.rl-v3 .roulette-center-btn.rl-hub { width: 84px; height: 84px; background: #FFFFFF; border: 6px solid #287D62; color: #1F6A52; box-shadow: 0 6px 16px rgba(0,0,0,0.25); z-index: 6; }
+.rl-v3 .rl-hub-go { font-size: 15px; font-weight: 900; letter-spacing: 0.02em; }
+
+.rl-v3 .rl-btn-ondark { width: 100%; min-height: 54px; border: none; border-radius: 16px; background: #FFFFFF; color: #1F6A52; font-size: 16px; font-weight: 900; cursor: pointer; box-shadow: 0 6px 16px rgba(15, 51, 38, 0.25); transition: transform 120ms; }
+.rl-v3 .rl-btn-ondark:active { transform: scale(0.97); }
+.rl-v3 .rl-caption { margin: -6px 0 0; color: #DDF0E7; font-size: 12px; font-weight: 500; text-align: center; }
+
+.rl-v3 .rl-custom-card { margin-top: 12px; padding: 14px; border-radius: 20px; background: #FFFFFF; box-shadow: 0 4px 16px rgba(25,31,40,0.05); }
+.rl-v3 .rl-custom-title { font-size: 13px; font-weight: 800; color: #191F28; margin-bottom: 8px; }
+.rl-v3 .rl-custom-grid { margin-top: 0; }
+
+.rl-v3 .rl-result-card { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 16px; padding: 20px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 10px 28px rgba(25,31,40,0.10); text-align: center; animation: rlResultIn 460ms cubic-bezier(0.34,1.56,0.64,1) backwards; }
+.rl-v3 .rl-result-icwrap { width: 64px; height: 64px; border-radius: 50%; background: #EEF8F3; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+.rl-v3 .rl-result-kicker { font-size: 13px; font-weight: 500; color: #6B7684; }
+.rl-v3 .rl-result-name { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -0.03em; color: #191F28; }
+.rl-v3 .rl-result-name.is-reward { font-size: 18px; line-height: 1.45; }
+.rl-v3 .rl-result-desc { margin-top: 2px; font-size: 13px; color: #6B7684; }
+.rl-v3 .rl-actions { width: 100%; margin-top: 14px; }
+.rl-v3 .rl-btn-secondary { min-width: 118px; }
+.rl-v3 .rl-links { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 14px; color: #B0B8C1; }
+.rl-v3 .rl-links button { border: none; background: none; padding: 8px 4px; font-size: 13px; font-weight: 700; color: #4E5968; cursor: pointer; }
+@media (max-width: 360px) { .rl-v3 { --rl-box: 284px; --rl-size: 226px; --rl-label-r: 72px; } .rl-v3 .rl-emo .u-ic { width: 28px; height: 28px; } }
+@media (min-width: 768px) { .rl-v3 { --rl-box: 344px; --rl-size: 276px; --rl-label-r: 88px; } }
+@media (hover: hover) and (pointer: fine) {
+  .rl-v3 .rl-btn-ondark:hover { background: #F2FBF6; }
+  .rl-v3 .rl-chip:hover { background: rgba(255,255,255,0.24); }
+  .rl-v3 .rl-chip.on:hover { background: #FFFFFF; }
+  .rl-v3 .rl-links button:hover { color: #287D62; }
+}
+@media (prefers-reduced-motion: reduce) { .rl-v3 .rl-bulb { animation: none !important; } }
+
+/* =====================================================
+   Figma v4 · 밸런스 게임 v3 (VS 카드 · 결과 막대 · 다른 투표 가로 카드)
+   ===================================================== */
+.bl-card { margin-bottom: 18px; padding: 18px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 8px 24px rgba(25,31,40,0.07); }
+.bl-card.is-cycle { box-shadow: 0 8px 24px rgba(25,31,40,0.07), 0 0 0 1.5px #C5E6D6; }
+.bl-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bl-badge { padding: 4px 10px; border-radius: 999px; background: #EEF8F3; color: #1F6A52; font-size: 12px; font-weight: 800; }
+.bl-time { padding: 4px 10px; border-radius: 999px; background: #F4F6F8; color: #6B7684; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.bl-del { border: none; background: none; padding: 4px 6px; color: #C53030; font-size: 12px; font-weight: 700; cursor: pointer; }
+.bl-q { margin: 12px 0 14px; font-size: 20px; font-weight: 900; line-height: 1.35; letter-spacing: -0.03em; color: #191F28; word-break: keep-all; }
+.bl-vs-row { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bl-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; min-height: 184px; padding: 14px; border: 2.5px solid transparent; border-radius: 20px; text-align: left; cursor: pointer; transition: transform 140ms, border-color 160ms, box-shadow 160ms; }
+.bl-tile.is-a { background: #EEF8F3; }
+.bl-tile.is-b { background: #F4F6F8; }
+.bl-tile.is-picked { border-color: #287D62; box-shadow: 0 8px 20px rgba(40,125,98,0.16); }
+.bl-tile:active { transform: scale(0.97); }
+.bl-fill { position: absolute; left: 0; right: 0; bottom: 0; background: #E2E6EA; transition: height 520ms cubic-bezier(0.22,1,0.36,1); animation: blFill 620ms cubic-bezier(0.22,1,0.36,1) backwards; }
+.bl-tile.is-picked .bl-fill { background: #C5E6D6; }
+@keyframes blFill { from { height: 0 !important; transform: scaleY(0); transform-origin: bottom; } to { transform: scaleY(1); transform-origin: bottom; } }
+.bl-tile-top, .bl-opt, .bl-tile-foot { position: relative; z-index: 1; }
+.bl-tile-top { display: flex; justify-content: space-between; align-items: center; }
+.bl-letter { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 15px; font-weight: 900; }
+.bl-tile.is-a .bl-letter { background: #287D62; }
+.bl-tile.is-b .bl-letter { background: #191F28; }
+.bl-mine { padding: 3px 9px; border-radius: 999px; background: #287D62; color: #FFFFFF; font-size: 11.5px; font-weight: 800; }
+.bl-opt { font-size: 15px; font-weight: 700; line-height: 1.4; color: #191F28; word-break: keep-all; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.bl-tile-foot { margin-top: auto; }
+.bl-pct { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; color: #6B7684; }
+.bl-tile.is-picked .bl-pct { color: #1F6A52; }
+.bl-hint { font-size: 12px; font-weight: 500; color: #8B95A1; }
+.bl-vs { position: absolute; left: 50%; top: 50%; z-index: 2; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #191F28; color: #FFFFFF; font-size: 13px; font-weight: 900; box-shadow: 0 0 0 4px #FFFFFF; pointer-events: none; }
+.bl-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; }
+.bl-people { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: #6B7684; }
+.bl-avs { display: inline-flex; }
+.bl-av { width: 24px; height: 24px; margin-left: -8px; border-radius: 50%; background: #F2F4F3; box-shadow: 0 0 0 2px #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
+.bl-av:first-child { margin-left: 0; }
+.bl-empty { margin-bottom: 18px; padding: 26px 16px; border-radius: 24px; background: #FFFFFF; text-align: center; }
+.bl-empty-title { font-size: 15px; font-weight: 800; color: #191F28; margin-bottom: 12px; }
+.bl-empty-btn { min-height: 42px; padding: 0 18px; border: none; border-radius: 14px; background: #287D62; color: #FFFFFF; font-size: 14px; font-weight: 800; cursor: pointer; }
+.bl-others-head { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 10px; }
+.bl-others-head span { font-size: 18px; font-weight: 900; color: #191F28; letter-spacing: -0.02em; }
+.bl-others-head b { font-size: 13px; color: #287D62; }
+.bl-filters { display: flex; gap: 6px; margin-bottom: 10px; }
+.bl-filter { flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 1px solid #E5E8EB; border-radius: 999px; background: #FFFFFF; color: #4E5968; font-size: 13px; font-weight: 700; cursor: pointer; }
+.bl-filter.on { background: #191F28; border-color: #191F28; color: #FFFFFF; }
+.bl-rail { display: flex; gap: 10px; padding: 2px 2px 8px; margin-bottom: 14px; }
+.bl-mini { flex: 0 0 200px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: none; border-radius: 18px; background: #FFFFFF; box-shadow: 0 4px 14px rgba(25,31,40,0.05); text-align: left; cursor: pointer; }
+.bl-mini-q { font-size: 14px; font-weight: 700; line-height: 1.4; color: #191F28; word-break: keep-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 39px; }
+.bl-split { display: flex; gap: 3px; height: 8px; }
+.bl-split i { display: block; height: 100%; border-radius: 4px; background: #DDE2E6; flex: 1; }
+.bl-split i:first-child { flex: none; background: #287D62; }
+.bl-split-lbl { display: flex; justify-content: space-between; font-size: 12px; color: #8B95A1; font-weight: 700; }
+.bl-split-lbl b { color: #1F6A52; }
+.bl-mini-cta { align-self: flex-start; padding: 5px 10px; border-radius: 999px; background: #191F28; color: #FFFFFF; font-size: 12px; font-weight: 700; }
+@media (min-width: 768px) { .bl-tile { min-height: 200px; padding: 18px; } .bl-opt { font-size: 16px; } .bl-mini { flex-basis: 220px; } }
+@media (hover: hover) and (pointer: fine) {
+  .bl-tile:hover { border-color: #C5E6D6; }
+  .bl-tile.is-picked:hover { border-color: #287D62; }
+  .bl-mini:hover { box-shadow: 0 8px 20px rgba(25,31,40,0.09); }
+}
+@media (prefers-reduced-motion: reduce) { .bl-fill { animation: none; transition: none; } }
