@@ -1,5 +1,8 @@
-buddy.py
+archive/
+mingit/
 *.db
-requirements.txt
-.streamlit/
 __pycache__/
+scripts/
+.claude/
+CLAUDE.md
+.tmp_*

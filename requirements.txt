@@ -1,5 +1,0 @@
-﻿streamlit
-pandas
-streamlit-cookies-controller
-requests
-psycopg2-binary

@@ -9,3 +9,9 @@ uldaemo_presentation.pptx
 기프 실습/
 
 _backup_before_ui_v2_*/
+
+# 로컬 전용 (커밋 금지)
+archive/
+_backup_before_ui_v2_*/
+.tmp_*
+.claude/settings.local.json
