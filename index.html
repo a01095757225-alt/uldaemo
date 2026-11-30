@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv12" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv13" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -37,6 +37,7 @@
   <div id="toast" class="toast"></div>
   <div id="app" class="app-shell"></div>
 
+  <script src="/js/icons.js?v=20261130i1"></script>
   <script src="/js/data.js?v=20261118"></script>
   <script src="/js/effects.js?v=20261118"></script>
   <script src="/js/timetable.js?v=20261128uiv4c"></script>
@@ -1073,12 +1074,17 @@
       };
     }
 
+    const BADGE_ICON_BY_ID = { warm_peer: "badge-warm", verified_mate: "badge-verified", fun_talker: "badge-talk", time_keeper: "badge-time" };
+    function badgeIcon(b, size) {
+      return uIcon(BADGE_ICON_BY_ID[b && b.id] || "badge-verified", size || 24, b && b.earned === false ? "is-locked" : "");
+    }
+
     function renderVerifiedBadgePills(uid, maxShow = 2) {
       const st = getUserStatsAndBadges(uid);
       if (!st.badges || st.badges.length === 0) return "";
       return st.badges.slice(0, maxShow).map(b => `
         <span class="achieve-badge ${b.cls}" title="${escHtml(b.desc)}">
-          ${getSvgIcon('shield', 11, b.cls === 'achieve-verified' ? '#FFFFFF' : '#287D62', 2.4)}
+          ${badgeIcon(b, 14)}
           <span>${escHtml(b.label)}</span>
         </span>
       `).join("");
@@ -2167,7 +2173,7 @@
     function renderEmptyStateBox(iconName, title, desc, btnLabel = "", btnOnclick = "") {
       return `
         <div class="empty-state-box">
-          <div class="empty-state-icon">${getSvgIcon(iconName || 'sparkle', 22, '#287D62', 2)}</div>
+          <div class="empty-state-illo">${uIcon(({ bell: "il-bell", compass: "il-search", plus: "il-meetup", check: "il-review", sparkle: "il-meetup", chat: "il-chat", offline: "il-offline" })[iconName] || "il-meetup", 96)}</div>
           <div class="empty-state-title">${escHtml(title)}</div>
           <div class="empty-state-desc">${escHtml(desc)}</div>
           ${btnLabel ? `<button type="button" class="empty-state-btn" onclick="${btnOnclick}">${escHtml(btnLabel)}</button>` : ''}
@@ -4623,7 +4629,7 @@
                 const isActive = (cur === c);
                 return `
                   <button class="cat-btn ${isActive ? 'active' : ''}" onclick="state['${targetKey}']='${escHtml(c)}'; state.home_visible_cnt=8; render();">
-                    <span>${escHtml(c)}</span>
+                    ${c !== "전체" ? uCatIcon(c, 18) : ""}<span>${escHtml(c)}</span>
                   </button>
                 `;
               }).join("")}
@@ -5723,6 +5729,7 @@
 
         ${state.cloud_net_error ? `
           <div style="background:#FFFFFF; border:1.5px solid #FDE68A; border-radius:16px; padding:18px 16px; margin-bottom:14px; text-align:center;">
+            <div style="display:flex; justify-content:center; margin-bottom:6px;">${uIcon("il-offline", 84)}</div>
             <div style="font-size:15px; font-weight:800; color:#191F28; margin-bottom:4px;">번개 목록을 불러오지 못했어요</div>
             <div style="font-size:12px; color:#6B7684; margin-bottom:12px;">
               인터넷 연결을 확인하고 다시 시도해 주세요 · 마지막 업데이트 ${Math.max(1, Math.round((Date.now() - (_lastCloudSyncAt || Date.now())) / 60000))}분 전
@@ -6432,7 +6439,7 @@
                   <div class="cw-cat-grid" role="radiogroup" aria-label="카테고리">
                     ${catPresets.map(c => {
                       const isSel = c.val === "💬 기타" ? isCustomCat : (c.val === defaultCat || String(defaultCat).includes(c.label));
-                      const emo = String(c.val).split(" ")[0];
+                      const emo = uCatIcon(c.label, 30);
                       return `<button type="button" id="cat_chip_${encodeURIComponent(c.val)}" class="cat-btn cat-quick-chip cw-cat-btn ${isSel ? 'active' : ''}" onclick="setCreateCat('${c.val}')"><span class="cw-cat-emoji" aria-hidden="true">${emo}</span><span>${c.label}</span></button>`;
                     }).join("")}
                   </div>
@@ -6833,7 +6840,7 @@
       return `
         <div class="v2-result-overlay" onclick="if(event.target===this){state.create_done_post=null; render();}">
           <div class="v2-result-card" onclick="event.stopPropagation();">
-            <div class="v2-result-icon">⚡</div>
+            <div class="v2-result-illo">${uIcon("il-done", 104)}</div>
             <h2 class="v2-result-title">번개를 열었어요!</h2>
             <p class="v2-result-sub">학우가 신청하면 바로 알려드릴게요</p>
             <div style="text-align:left; background:#F7F9F8; border:1px solid #E5E8EB; border-radius:16px; padding:14px 16px; margin-bottom:18px;">
@@ -8538,8 +8545,8 @@
                   <div class="rl-sub">${mode === 'reward' ? `티켓 ${st.coffeeTickets}장 남음 · 부스트권·개설권을 받아요` : '오늘 뭐 먹지? 돌려서 정해요'}</div>
                 </div>
                 <div class="rl-mode" role="tablist" aria-label="룰렛 종류">
-                  <button type="button" class="${mode === 'menu' ? 'on' : ''}" onclick="state.roulette_mode='menu'; resetRouletteResultState(); render();">🍴 메뉴</button>
-                  <button type="button" class="${mode === 'reward' ? 'on' : ''}" onclick="state.roulette_mode='reward'; resetRouletteResultState(); render();">🎁 리워드</button>
+                  <button type="button" class="${mode === 'menu' ? 'on' : ''}" onclick="state.roulette_mode='menu'; resetRouletteResultState(); render();">${uIcon('food-rice', 16)} 메뉴</button>
+                  <button type="button" class="${mode === 'reward' ? 'on' : ''}" onclick="state.roulette_mode='reward'; resetRouletteResultState(); render();">${uIcon('rw-gift', 16)} 리워드</button>
                 </div>
               </div>
 
@@ -8570,7 +8577,7 @@
                       const shortTxt = rawTxt.split("·")[0].trim().slice(0, 6);
                       const counterDeg = -(angle + _currentWheelDeg);
                       const isDarkSlice = (idx % 2 === 0);
-                      const emo = getRouletteItemEmoji(it, mode);
+                      const emo = getRouletteItemIcon(it, mode, 28);
                       const isWin = state.last_roulette_win_idx === idx && state.last_roulette_result;
                       return `
                         <div class="roulette-label rl-label" style="transform: rotate(${angle}deg) translate(var(--rl-label-r), 0);">
@@ -8584,7 +8591,7 @@
                   </div>
                   <button id="uldaemo-roulette-center-btn" class="roulette-center-btn rl-hub" onclick="spinRouletteWheel()" aria-label="룰렛 돌리기">
                     ${state.last_roulette_result && state.last_roulette_win_idx != null && items[state.last_roulette_win_idx]
-                      ? `<span class="rl-hub-emo">${getRouletteItemEmoji(items[state.last_roulette_win_idx], mode)}</span>`
+                      ? `<span class="rl-hub-emo">${getRouletteItemIcon(items[state.last_roulette_win_idx], mode, 44)}</span>`
                       : `<span class="rl-hub-go">GO</span>`}
                   </button>
                 </div>
@@ -8605,7 +8612,7 @@
                 <div class="rl-result" aria-live="polite">
                   ${mode === 'menu' && state.last_roulette_menu ? `
                     <div class="rl-result-kicker">오늘의 메뉴는</div>
-                    <div class="rl-result-name">${escHtml(String(state.last_roulette_menu.label || "").replace(/^[^\w가-힣]+/, ""))} <span aria-hidden="true">${getRouletteItemEmoji(state.last_roulette_menu, mode)}</span></div>
+                    <div class="rl-result-name">${escHtml(String(state.last_roulette_menu.label || "").replace(/^[^\w가-힣]+/, ""))} <span class="rl-result-ic" aria-hidden="true">${getRouletteItemIcon(state.last_roulette_menu, mode, 34)}</span></div>
                     <div class="rl-result-desc">${escHtml(state.last_roulette_menu.full || "")}${state.last_roulette_menu.loc ? ` · ${escHtml(state.last_roulette_menu.loc)}` : ""}</div>
                   ` : `
                     <div class="rl-result-kicker">당첨!</div>
@@ -8630,29 +8637,31 @@
       `;
     }
 
-    function getRouletteItemEmoji(it, mode) {
-      if (!it) return "🍽️";
+    function getRouletteItemIconName(it, mode) {
+      if (!it) return "food-dish";
       if (mode === "reward") {
-        return ({ boost: "⚡", extra_post: "➕", temp: "🌡️", ticket: "🎟️", boost_score: "🚀" })[it.type] || "🎁";
+        return ({ boost: "rw-boost", extra_post: "rw-extra", temp: "rw-temp", ticket: "rw-ticket", boost_score: "rw-rocket" })[it.type] || "rw-gift";
       }
-      const lead = String(it.label || "").match(/^(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
-      if (lead) return lead[1];
-      const s = `${it.label || ""} ${it.full || ""}`;
-      if (/카레/.test(s)) return "🍛";
-      if (/떡볶이|분식/.test(s)) return "🍢";
-      if (/김밥/.test(s)) return "🍙";
-      if (/초밥|스시|회/.test(s)) return "🍣";
-      if (/파스타/.test(s)) return "🍝";
-      if (/피자/.test(s)) return "🍕";
-      if (/국밥|국물|탕|찌개/.test(s)) return "🍲";
-      if (/마라/.test(s)) return "🌶️";
-      if (/돈까스|돈가스|까스/.test(s)) return "🍱";
-      if (/샌드위치|서브웨이|버거|맥도/.test(s)) return "🥪";
-      if (/칼국수|국수|라멘|우동|면/.test(s)) return "🍜";
-      if (/치킨/.test(s)) return "🍗";
-      if (/카페|커피|라떼|공차|버블/.test(s)) return "☕";
-      if (/학식|학생회관|식당/.test(s)) return "🍚";
-      return typeof getCatEmoji === "function" ? (getCatEmoji(s, "") === "✨" ? "🍽️" : getCatEmoji(s, "")) : "🍽️";
+      const s = `${it.label || ""} ${it.short || ""} ${it.full || ""}`;
+      if (/카레/.test(s)) return "food-curry";
+      if (/떡볶이|분식/.test(s)) return "food-tteok";
+      if (/김밥/.test(s)) return "food-gimbap";
+      if (/파스타/.test(s)) return "food-pasta";
+      if (/피자/.test(s)) return "food-pizza";
+      if (/초밥|스시/.test(s)) return "food-sushi";
+      if (/마라|매운|불닭/.test(s)) return "food-spicy";
+      if (/돈까스|돈가스|까스|경양식/.test(s)) return "food-cutlet";
+      if (/샌드위치|서브웨이|버거|맥도|맘스터치|토스트/.test(s)) return "food-sandwich";
+      if (/치킨|닭강정/.test(s)) return "food-chicken";
+      if (/칼국수|국수|라멘|라면|우동|짬뽕|짜장|면/.test(s)) return "food-noodle";
+      if (/국밥|국물|탕|찌개|해장/.test(s)) return "food-soup";
+      if (/카페|커피|라떼|공차|버블|디저트|케이크/.test(s)) return "food-coffee";
+      if (/학식|학생회관|식당|밥|덮밥|비빔/.test(s)) return "food-rice";
+      return "food-dish";
+    }
+
+    function getRouletteItemIcon(it, mode, size) {
+      return uIcon(getRouletteItemIconName(it, mode), size || 28);
     }
 
     const PLAZA_TALK_TTL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -8719,7 +8728,7 @@
           <div class="v2-plaza-shortcuts">
             ${state.plaza_view === 'roulette' ? `
               <button type="button" class="v2-plaza-sc-card" onclick="state.plaza_view='balance'; render();">
-                <span style="font-size:20px; line-height:1;">⚖️</span>
+                <span class="v2-sc-ic">${uIcon("pl-balance", 30)}</span>
                 <span style="min-width:0; text-align:left;">
                   <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">밸런스 게임</span>
                   <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">투표 ${allPolls.length}개 · 골라 보기</span>
@@ -8727,7 +8736,7 @@
               </button>
             ` : `
               <button type="button" class="v2-plaza-sc-card" onclick="state.plaza_view='roulette'; state.roulette_subtab='wheel'; render();">
-                <span style="font-size:20px; line-height:1;">🎲</span>
+                <span class="v2-sc-ic">${uIcon("pl-roulette", 30)}</span>
                 <span style="min-width:0; text-align:left;">
                   <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">메뉴 룰렛</span>
                   <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">오늘 뭐 먹지?</span>
@@ -8735,7 +8744,7 @@
               </button>
             `}
             <button type="button" class="v2-plaza-sc-card" onclick="state.checkin_sheet_preview=true; render();">
-              <span style="font-size:20px; line-height:1;">🗓️</span>
+              <span class="v2-sc-ic">${uIcon("pl-stamp", 30)}</span>
               <span style="min-width:0; text-align:left;">
                 <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">출석 스탬프</span>
                 <span style="display:block; font-size:11px; color:#287D62; font-weight:700; margin-top:1px;">${Math.min(7, Number(st.streakDays || 0))}/7 · ${Math.max(0, 7 - (Number(st.streakDays || 0) % 7 || (st.streakDays > 0 ? 7 : 0)))}일 남음</span>
@@ -9404,9 +9413,7 @@
       if (activeChats.length === 0 && myPendingApps.length === 0) {
         return `
           <div style="padding:18px 8px 16px; text-align:center;">
-            <div style="width:88px; height:88px; border-radius:var(--radius-chip); background:#EEF8F3; display:inline-flex; align-items:center; justify-content:center; margin-bottom:14px;">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 4v-4H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
-            </div>
+            <div style="display:flex; justify-content:center; margin-bottom:10px;">${uIcon("il-chat", 104)}</div>
             <div style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.02em;">${escHtml(COPY.chatEmptyTitle)}</div>
             <div style="font-size:var(--fs-md); color:var(--text-secondary); margin-top:4px; margin-bottom:18px;">${escHtml(COPY.chatEmptySub)}</div>
 
@@ -9613,9 +9620,7 @@
           <div class="tk-chat-room-pane">
             ${activeRoom ? renderSingleChatRoomCard(activeRoom) : `
               <div class="tk-chat-empty-pane">
-                <div style="width:64px; height:64px; border-radius:var(--radius-card); background:#F2F4F3; display:inline-flex; align-items:center; justify-content:center; margin-bottom:16px;">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B0B8C1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4z"/></svg>
-                </div>
+                <div style="margin-bottom:12px;">${uIcon("il-chat", 104)}</div>
                 <div style="font-size:var(--fs-lg); font-weight:700; color:var(--text-primary);">대화방을 선택하세요</div>
                 <div style="font-size:var(--fs-md); color:var(--text-secondary); margin-top:4px;">왼쪽 목록에서 대화를 눌러 열어요</div>
               </div>
@@ -10815,9 +10820,7 @@
                   <span style="font-size:var(--fs-lg); font-weight:700; color:var(--text-primary);">인증 뱃지</span>
                   <span style="display:inline-flex; align-items:center; gap:10px;">
                     <span style="display:inline-flex; align-items:center; gap:6px;">
-                      ${myStats.badgeCatalog.map(b => `
-                        <span style="width:20px; height:20px; border-radius:var(--radius-btn); background:${b.earned ? '#287D62' : '#FFFFFF'}; border:1.5px solid ${b.earned ? '#287D62' : '#D0D5DD'}; display:inline-block;"></span>
-                      `).join("")}
+                      ${myStats.badgeCatalog.map(b => `<span class="pf-badge-mini" title="${escHtml(b.label)}">${badgeIcon(b, 26)}</span>`).join("")}
                     </span>
                     <span style="font-size:var(--fs-sm); color:#287D62; font-weight:700;">${myStats.badges.length}/4 ›</span>
                   </span>
@@ -11012,7 +11015,8 @@
           <div style="font-size:var(--fs-sm); color:var(--text-secondary); margin-bottom:12px;">40.0°C 달성 또는 좋은 평가 15회 이상이면 받을 수 있어요</div>
           <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:8px;">
             ${myStats.badgeCatalog.map(b => `
-              <div style="background:#F7F9F8; border-radius:16px; padding:12px 14px;">
+              <div style="background:#F7F9F8; border-radius:16px; padding:12px 14px; display:grid; grid-template-columns:52px 1fr; gap:4px 12px; align-items:center;">
+                <span class="badge-sheet-ic" style="grid-row:span 3;">${badgeIcon(b, 52)}</span>
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
                   <span style="font-size:var(--fs-md); font-weight:700; color:${b.earned ? '#287D62' : '#191F28'};">${escHtml(b.label)}</span>
                   <span style="font-size:var(--fs-xs); font-weight:700; color:${b.earned ? '#287D62' : '#8B95A1'};">${b.earned ? '인증 완료' : b.progressText}</span>

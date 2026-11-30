@@ -6122,3 +6122,37 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   .roulette-center-btn.rl-hub:hover { transform: scale(1.05); }
 }
 @media (prefers-reduced-motion: reduce) { .rl-result, .rl-hub-emo { animation: none; } }
+
+/* =====================================================
+   울대모 전용 SVG 아이콘 (js/icons.js)
+   ===================================================== */
+.u-ic { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.u-ic.is-locked { filter: grayscale(1); opacity: 0.35; }
+/* 아바타 이모지 자리에 자동으로 들어가는 SVG: 글자 크기를 따라 커지고 작아짐 */
+.u-av { display: inline-flex; width: 1.25em; height: 1.25em; vertical-align: -0.24em; line-height: 0; }
+.u-av .u-av-svg { width: 100%; height: 100%; }
+/* 초록 칩 위에서는 아이콘을 흰색 계열로 반전 */
+.cat-btn .u-ic-cat { margin-right: 4px; }
+.cat-btn.active .u-ic-cat, .cw-root .cw-cat-btn.cat-btn.active .u-ic { --ic-a: #FFFFFF; --ic-b: rgba(255,255,255,0.38); --ic-d: #FFFFFF; --ic-w: #287D62; }
+@media (max-width: 767px) {
+  .cw-root .cw-cat-grid .cw-cat-btn.cat-btn.active .u-ic { --ic-a: #287D62; --ic-b: #C5E6D6; --ic-d: #1F6A52; --ic-w: #FFFFFF; }
+}
+.cw-cat-emoji { display: inline-flex; line-height: 0; filter: none; }
+.v2-sc-ic { display: inline-flex; line-height: 0; }
+.rl-emo { display: inline-flex; line-height: 0; }
+.rl-emo .u-ic { filter: drop-shadow(0 1px 1px rgba(0,0,0,0.10)); }
+.roulette-label-inner.rl-label-inner.is-dark .u-ic { --ic-a: #FFFFFF; --ic-b: rgba(255,255,255,0.45); --ic-d: #DDF0E7; --ic-w: #287D62; }
+.roulette-label-inner.rl-label-inner.is-winner .u-ic { --ic-a: #287D62; --ic-b: #DDF0E7; --ic-d: #1F6A52; --ic-w: #FFFFFF; }
+.rl-hub-emo { display: inline-flex; line-height: 0; }
+.rl-result-ic { display: inline-flex; vertical-align: -0.12em; line-height: 0; }
+.pf-badge-mini { display: inline-flex; line-height: 0; }
+.badge-sheet-ic { display: inline-flex; line-height: 0; }
+.achieve-badge .u-ic { margin-right: 1px; }
+.empty-state-illo { display: flex; justify-content: center; margin-bottom: 8px; }
+.v2-result-illo { display: flex; justify-content: center; margin: -4px 0 8px; animation: rlPop 460ms cubic-bezier(0.34,1.56,0.64,1) backwards; }
+@media (prefers-reduced-motion: reduce) { .v2-result-illo { animation: none; } }
+@media (min-width: 768px) {
+  .cw-cat-emoji .u-ic { width: 18px; height: 18px; }
+  .cw-cat-btn.cat-btn { gap: 6px; }
+}
+.rl-mode button { display: inline-flex; align-items: center; gap: 4px; }
