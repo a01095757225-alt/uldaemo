@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv10" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv11" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -5296,26 +5296,6 @@
       } catch (e) { console.error("initHomeMugeoMap err:", e); }
     }
 
-    function renderMugeoFoodMapSection() {
-      const spotCnt = (typeof getFilteredFoodSpots === "function" ? getFilteredFoodSpots().length : MUGEO_FOOD_SPOTS.length) || MUGEO_FOOD_SPOTS.length;
-      return `
-        <div id="home-mugeo-map-wrap" onclick="openFoodMapModal()" style="display:flex; align-items:center; justify-content:space-between; gap:12px; height:64px; padding:0 16px; border-radius:var(--radius-card); background:#EEF8F3; margin: 4px 0 14px; cursor:pointer;">
-          <div style="display:flex; align-items:center; gap:12px; min-width:0; flex:1;">
-            <div style="width:36px; height:36px; border-radius:var(--radius-card); background:#FFFFFF; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>
-              </svg>
-            </div>
-            <div style="min-width:0;">
-              <div style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary); line-height:1.25;">내 주변 맛집 ${spotCnt}곳</div>
-              <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">가무댕댕 ★4.8 · 기린카페 ★4.8</div>
-            </div>
-          </div>
-          <span style="font-size:var(--fs-sm); font-weight:800; color:#287D62; flex-shrink:0;">지도 보기 ›</span>
-        </div>
-      `;
-    }
-
     // 2) 전용 맛집 지도 모달 창 (미니 지도를 눌렀을 때 열리는 상세 인터랙티브 지도 + 필터 + 리스트)
     function initFullFoodMapModal() {
       const el = document.getElementById("full-food-map");
@@ -5598,18 +5578,29 @@
       const mealLabel = mealKey === "breakfast" ? "아침" : (mealKey === "lunch" ? "점심" : "저녁");
       const mealList = dayData[mealKey] || [];
       const mainDishes = mealList.filter(item => !item.startsWith("[") && item !== "쌀밥" && !item.includes("김치") && !item.includes("단무지"));
-      const summary = mainDishes.slice(0, 2).map(x => x.replace(/\([^)]*\)/g, "").trim()).join(" · ") || "식단 정보 보기";
+      const summary = mainDishes.slice(0, 1).map(x => x.replace(/\([^)]*\)/g, "").trim()).join(" · ") || "식단 정보 보기";
+      const spotCnt = (typeof getFilteredFoodSpots === "function" ? getFilteredFoodSpots().length : MUGEO_FOOD_SPOTS.length) || MUGEO_FOOD_SPOTS.length;
       return `
-        <button type="button" class="only-mobile-flex" onclick="openCafeteriaModal()" style="width:100%; padding:12px; margin-bottom:14px; border-radius:var(--radius-card); border:1px solid #E5E8EB; background:#FFFFFF; align-items:center; gap:12px; cursor:pointer; text-align:left;">
-          <span style="width:40px; height:40px; border-radius:var(--radius-btn); background:#EEF8F3; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
-          </span>
-          <div style="min-width:0; flex:1;">
-            <div style="font-size:var(--fs-xs); font-weight:700; color:#1F6A52;">오늘 ${mealLabel} · 학생회관</div>
-            <div style="font-size:var(--fs-md); font-weight:600; color:var(--text-primary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(summary)}</div>
-          </div>
-          <span style="font-size:var(--fs-lg); font-weight:700; color:var(--text-secondary); flex-shrink:0;">›</span>
-        </button>
+        <div class="only-mobile-flex home-food-row">
+          <button type="button" class="home-food-card" onclick="openCafeteriaModal()" aria-label="오늘 ${mealLabel} 학식 보기">
+            <span class="home-food-ic">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+            </span>
+            <span class="home-food-txt">
+              <span class="home-food-lbl">오늘 ${mealLabel} 학식</span>
+              <span class="home-food-sum">${escHtml(summary)}</span>
+            </span>
+          </button>
+          <button type="button" class="home-food-card" onclick="openFoodMapModal()" aria-label="내 주변 맛집 지도 보기">
+            <span class="home-food-ic">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            </span>
+            <span class="home-food-txt">
+              <span class="home-food-lbl">주변 맛집 ${spotCnt}곳</span>
+              <span class="home-food-sum">가무댕댕 ★4.8</span>
+            </span>
+          </button>
+        </div>
       `;
     }
 
@@ -9075,8 +9066,6 @@
           </div>
           ${renderNearPostCards(false)}
         </div>
-
-        <div class="mobile-only-food-map" style="margin-top:12px;">${renderMugeoFoodMapSection()}</div>
       `;
     }
 

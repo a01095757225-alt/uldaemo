@@ -3509,7 +3509,6 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .pc-right > button { border-radius: 20px !important; }
 /* PC에서는 주변 맛집 지도를 우측 사이드바로 이동했으므로 메인 피드 배너는 모바일에서만 노출 */
 @media (min-width: 1024px) {
-  .mobile-only-food-map { display: none !important; }
 }
 
 /* =====================================================
@@ -6048,3 +6047,12 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   .pf-side > button { margin-bottom: 12px !important; }
   .pf-settings { position: sticky; top: 20px; }
 }
+
+/* 홈 · 학식 + 주변 맛집 2칸 카드 (폰·태블릿, PC는 오른쪽 패널에 있음) */
+.home-food-row { gap: 8px; margin-bottom: 14px; }
+.home-food-card { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: var(--radius-card); border: 1px solid #E5E8EB; background: #FFFFFF; cursor: pointer; text-align: left; }
+.home-food-ic { width: 36px; height: 36px; border-radius: 12px; background: #EEF8F3; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.home-food-txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-food-lbl { font-size: 12px; font-weight: 700; color: #1F6A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-food-sum { font-size: 13.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-food-card:active { transform: scale(0.98); }
