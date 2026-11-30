@@ -6056,3 +6056,69 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .home-food-lbl { font-size: 12px; font-weight: 700; color: #1F6A52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-food-sum { font-size: 13.5px; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-food-card:active { transform: scale(0.98); }
+
+/* =====================================================
+   Figma FLOW 6 · 메뉴 룰렛 v2 (원판 · 결과 · 밥약 연결)
+   ===================================================== */
+.rl-wrap { --rl-size: 292px; --rl-r: 146px; --rl-label-r: 92px; }
+.rl-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.rl-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #191F28; }
+.rl-sub { margin-top: 2px; font-size: 12.5px; color: #6B7684; }
+.rl-mode { display: inline-flex; padding: 3px; border-radius: 12px; background: #F2F4F3; flex-shrink: 0; }
+.rl-mode button { min-height: 34px; padding: 0 11px; border: none; border-radius: 9px; background: transparent; color: #6B7684; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.rl-mode button.on { background: #FFFFFF; color: #191F28; box-shadow: 0 1px 4px rgba(25,31,40,0.1); }
+.rl-chips { display: flex; gap: 6px; margin-bottom: 6px; padding-bottom: 2px; }
+.rl-chip { flex-shrink: 0; min-height: 36px; padding: 0 13px; border: 1px solid #E5E8EB; border-radius: 999px; background: #FFFFFF; color: #4E5968; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.rl-chip.on { background: #191F28; border-color: #191F28; color: #FFFFFF; }
+.rl-chip.is-shuffle { background: #EEF8F3; border-color: transparent; color: #1F6A52; }
+
+.rl-stage-wrap { display: flex; justify-content: center; padding: 22px 0 8px; }
+.roulette-stage.rl-stage { width: calc(var(--rl-size) + 20px); height: calc(var(--rl-size) + 20px); margin: 0; background: #FFFFFF; box-shadow: 0 14px 36px rgba(25,31,40,0.10), 0 0 0 1px #EDF0EE; }
+.roulette-pin.rl-pin { top: -10px; width: 26px; height: 24px; transform-origin: 50% 10%; filter: drop-shadow(0 3px 4px rgba(25,31,40,0.25)); }
+.roulette-wheel.rl-wheel {
+  width: var(--rl-size); height: var(--rl-size);
+  border: 6px solid #1F6A52;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 4px 14px rgba(31,106,82,0.18);
+  background: conic-gradient(#287D62 0deg 60deg, #FFFFFF 60deg 120deg, #2F8A6C 120deg 180deg, #EEF8F3 180deg 240deg, #1F6A52 240deg 300deg, #F7FBF9 300deg 360deg);
+}
+.roulette-wheel.rl-wheel::before { background: repeating-conic-gradient(from 0deg, rgba(255,255,255,0.55) 0deg 0.6deg, transparent 0.6deg 60deg); }
+.roulette-wheel.rl-wheel.is-spinning { box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 8px 26px rgba(31,106,82,0.32); }
+.rl-peg { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 0 0 1.5px rgba(31,106,82,0.55); z-index: 3; pointer-events: none; }
+.roulette-label-inner.rl-label-inner { flex-direction: column; gap: 2px; max-width: 74px; padding: 0; border: none; border-radius: 12px; background: transparent; box-shadow: none; color: #191F28; font-size: 12px; font-weight: 800; }
+.roulette-label-inner.rl-label-inner.is-dark { color: #FFFFFF; }
+.rl-emo { font-size: 22px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.12)); }
+.rl-txt { line-height: 1.15; }
+.roulette-label-inner.rl-label-inner.is-passing { background: transparent; box-shadow: none; transform-origin: center; }
+.roulette-label-inner.rl-label-inner.is-passing .rl-emo { transform: scale(1.18); }
+.roulette-label-inner.rl-label-inner.is-winner { padding: 6px 8px; background: #FFFFFF; color: #1F6A52; box-shadow: 0 0 0 3px rgba(255,255,255,0.6), 0 6px 16px rgba(25,31,40,0.22); }
+.roulette-label-inner.rl-label-inner.is-winner span { color: #1F6A52 !important; }
+.roulette-center-btn.rl-hub { width: 78px; height: 78px; border: none; background: #FFFFFF; color: #1F6A52; box-shadow: 0 6px 18px rgba(25,31,40,0.18), 0 0 0 5px rgba(255,255,255,0.7); }
+.rl-hub-go { font-size: 18px; font-weight: 900; letter-spacing: 0.04em; }
+.rl-hub-emo { font-size: 34px; line-height: 1; animation: rlPop 420ms cubic-bezier(0.34,1.56,0.64,1) backwards; }
+@keyframes rlPop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.rl-custom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+.rl-custom-slot { display: flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid #E5E8EB; border-radius: 12px; background: #FFFFFF; }
+.rl-custom-slot span { font-size: 12px; font-weight: 800; color: #287D62; }
+.rl-custom-slot input { width: 100%; min-height: 38px; border: none; outline: none; background: transparent; font-size: 13.5px; font-weight: 600; color: #191F28; }
+
+.rl-result { margin-top: 14px; text-align: center; animation: rlResultIn 460ms cubic-bezier(0.34,1.56,0.64,1) backwards; }
+@keyframes rlResultIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.rl-result-kicker { font-size: 13px; font-weight: 600; color: #6B7684; }
+.rl-result-name { margin-top: 4px; font-size: 28px; font-weight: 900; letter-spacing: -0.03em; color: #191F28; word-break: keep-all; }
+.rl-result-name.is-reward { font-size: 17px; font-weight: 800; line-height: 1.45; }
+.rl-result-desc { margin-top: 6px; font-size: 13px; color: #6B7684; }
+.rl-actions { display: flex; gap: 8px; margin-top: 18px; }
+.rl-btn-primary { flex: 1; min-height: 52px; border: none; border-radius: 16px; background: #287D62; color: #FFFFFF; font-size: 15.5px; font-weight: 800; cursor: pointer; transition: transform 120ms, background 160ms; }
+.rl-btn-primary.is-full { width: 100%; }
+.rl-btn-secondary { min-height: 52px; padding: 0 18px; border: none; border-radius: 16px; background: #F2F4F3; color: #4E5968; font-size: 15px; font-weight: 700; cursor: pointer; }
+.rl-btn-primary:active, .rl-btn-secondary:active { transform: scale(0.97); }
+@media (max-width: 360px) { .rl-wrap { --rl-size: 252px; --rl-r: 126px; --rl-label-r: 78px; } }
+@media (min-width: 768px) { .rl-wrap { --rl-size: 320px; --rl-r: 160px; --rl-label-r: 102px; } }
+@media (hover: hover) and (pointer: fine) {
+  .rl-btn-primary:hover { background: #1F6A52; }
+  .rl-btn-secondary:hover, .rl-chip:hover { background: #E8EBEA; }
+  .rl-chip.on:hover { background: #191F28; }
+  .roulette-center-btn.rl-hub:hover { transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) { .rl-result, .rl-hub-emo { animation: none; } }

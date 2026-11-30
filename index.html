@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv11" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv12" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -8530,103 +8530,129 @@
               </div>
             </div>
           ` : `
-            <div>
-              <!-- 모드 전환 탭: 공강 메뉴 추천 vs 리워드 룰렛 -->
-              <div style="display:flex; gap:6px; width:100%; margin-bottom:12px;">
-                <button class="btn" style="flex:1; min-height:44px; padding:0 12px; font-size:var(--fs-sm); font-weight:800; background:${mode === 'menu' ? '#287D62' : '#FFFFFF'}; color:${mode === 'menu' ? '#FFFFFF' : 'var(--text-secondary)'}; border-color:${mode === 'menu' ? '#191F28' : '#E5EAE7'};" onclick="state.roulette_mode='menu'; resetRouletteResultState(); render();">
-                  🍴 공강 메뉴 룰렛
-                </button>
-                <button class="btn" style="flex:1; min-height:44px; padding:0 12px; font-size:var(--fs-sm); font-weight:800; background:${mode === 'reward' ? '#287D62' : '#FFFFFF'}; color:${mode === 'reward' ? '#FFFFFF' : 'var(--text-secondary)'}; border-color:${mode === 'reward' ? '#287D62' : '#E5EAE7'};" onclick="state.roulette_mode='reward'; resetRouletteResultState(); render();">
-                  🎁 리워드 (티켓 ${st.coffeeTickets}장)
-                </button>
+            <div class="rl-wrap">
+              <!-- Figma FLOW 6 · 메뉴 룰렛: 머리말 + 모드 토글 -->
+              <div class="rl-head">
+                <div>
+                  <div class="rl-title">${mode === 'reward' ? '리워드 룰렛' : '메뉴 룰렛'}</div>
+                  <div class="rl-sub">${mode === 'reward' ? `티켓 ${st.coffeeTickets}장 남음 · 부스트권·개설권을 받아요` : '오늘 뭐 먹지? 돌려서 정해요'}</div>
+                </div>
+                <div class="rl-mode" role="tablist" aria-label="룰렛 종류">
+                  <button type="button" class="${mode === 'menu' ? 'on' : ''}" onclick="state.roulette_mode='menu'; resetRouletteResultState(); render();">🍴 메뉴</button>
+                  <button type="button" class="${mode === 'reward' ? 'on' : ''}" onclick="state.roulette_mode='reward'; resetRouletteResultState(); render();">🎁 리워드</button>
+                </div>
               </div>
 
               ${mode === 'menu' ? `
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
-                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                    ${[
-                      { k: 'all', label: '전체' },
-                      { k: 'solo', label: '혼밥·학식' },
-                      { k: 'group', label: '맛집' },
-                      { k: 'soup', label: '국물' },
-                      { k: 'cafe', label: '카페' },
-                      { k: 'custom', label: '직접 입력' }
-                    ].map(t => `
-                      <button type="button" class="quick-chip ${curTheme === t.k ? 'active' : ''}" style="min-height:44px; padding:0 12px; font-size:var(--fs-xs);" onclick="changeMenuTheme('${t.k}')">${t.label}</button>
-                    `).join("")}
-                  </div>
-                  ${curTheme !== 'custom' ? `
-                    <button type="button" class="btn" style="width:auto; min-height:44px; padding:0 12px; font-size:var(--fs-xs); font-weight:700; color:#287D62; background:#EEF8F3; border-color:#C5E6D6; border-radius:var(--radius-chip);" onclick="shuffleMenuRoulette()">
-                      🎲 다른 메뉴 뽑기
-                    </button>
-                  ` : ''}
+                <div class="rl-chips h-scroll-row">
+                  ${[
+                    { k: 'all', label: '전체' },
+                    { k: 'solo', label: '혼밥·학식' },
+                    { k: 'group', label: '맛집' },
+                    { k: 'soup', label: '국물' },
+                    { k: 'cafe', label: '카페' },
+                    { k: 'custom', label: '직접 입력' }
+                  ].map(t => `<button type="button" class="rl-chip ${curTheme === t.k ? 'on' : ''}" onclick="changeMenuTheme('${t.k}')">${t.label}</button>`).join("")}
+                  ${curTheme !== 'custom' ? `<button type="button" class="rl-chip is-shuffle" onclick="shuffleMenuRoulette()" aria-label="다른 메뉴로 섞기">🎲 섞기</button>` : ''}
                 </div>
               ` : ''}
 
-              <div style="display:flex; flex-direction:column; align-items:center; gap:16px; background:#F7F9F8; border:1px solid #E5EAE7; border-radius:var(--radius-card); padding:18px 14px;">
-                <div class="roulette-stage">
-                  <div id="uldaemo-roulette-pin" class="roulette-pin">
-                    <svg width="26" height="30" viewBox="0 0 26 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M13 29L3.5 11.5C1.8 8.3 4.1 4.5 7.8 4.5H18.2C21.9 4.5 24.2 8.3 22.5 11.5L13 29Z" fill="#287D62" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
-                      <circle cx="13" cy="9.5" r="3" fill="#FFFFFF"/>
-                    </svg>
+              <div class="rl-stage-wrap">
+                <div class="roulette-stage rl-stage">
+                  <div id="uldaemo-roulette-pin" class="roulette-pin rl-pin" aria-hidden="true">
+                    <svg width="26" height="24" viewBox="0 0 26 24" fill="none"><path d="M13 23L2.2 4.6C1.2 2.9 2.4 1 4.4 1h17.2c2 0 3.2 1.9 2.2 3.6L13 23z" fill="#287D62" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/></svg>
                   </div>
-                  <div id="uldaemo-roulette-wheel" class="roulette-wheel" style="transform:rotate(${_currentWheelDeg}deg);">
+                  <div id="uldaemo-roulette-wheel" class="roulette-wheel rl-wheel" style="transform:rotate(${_currentWheelDeg}deg);">
+                    ${Array.from({ length: 12 }, (_, i) => `<span class="rl-peg" style="transform: rotate(${i * 30}deg) translateY(calc(var(--rl-r) * -1 + 9px));"></span>`).join("")}
                     ${items.map((it, idx) => {
                       const angle = idx * 60 + 30 - 90;
                       const rawTxt = String(it.short || it.label || "").replace(/^[^\w가-힣+]+/, "").split("(")[0].trim();
-                      const shortCategoryTxt = rawTxt.split("·")[0].trim().slice(0, 6);
+                      const shortTxt = rawTxt.split("·")[0].trim().slice(0, 6);
                       const counterDeg = -(angle + _currentWheelDeg);
-                      const isDarkSlice = (idx === 0 || idx === 2 || idx === 4);
-                      const txtColor = isDarkSlice ? "#FFFFFF" : "#191F28";
+                      const isDarkSlice = (idx % 2 === 0);
+                      const emo = getRouletteItemEmoji(it, mode);
+                      const isWin = state.last_roulette_win_idx === idx && state.last_roulette_result;
                       return `
-                        <div class="roulette-label" style="transform: rotate(${angle}deg) translate(76px, 0);">
-                          <div class="roulette-label-inner v3-slice-label" data-base-angle="${angle}" style="color:${txtColor}; transform: translate(-50%, -50%) rotate(${counterDeg}deg);">
-                            <span style="color:${txtColor} !important;">${escHtml(shortCategoryTxt)}</span>
+                        <div class="roulette-label rl-label" style="transform: rotate(${angle}deg) translate(var(--rl-label-r), 0);">
+                          <div class="roulette-label-inner rl-label-inner ${isDarkSlice ? 'is-dark' : ''} ${isWin ? 'is-winner' : ''}" data-base-angle="${angle}" style="transform: translate(-50%, -50%) rotate(${counterDeg}deg);">
+                            <span class="rl-emo" aria-hidden="true">${emo}</span>
+                            <span class="rl-txt">${escHtml(shortTxt)}</span>
                           </div>
                         </div>
                       `;
                     }).join("")}
                   </div>
-                  <button id="uldaemo-roulette-center-btn" class="roulette-center-btn" onclick="spinRouletteWheel()">
-                    <span>GO</span>
+                  <button id="uldaemo-roulette-center-btn" class="roulette-center-btn rl-hub" onclick="spinRouletteWheel()" aria-label="룰렛 돌리기">
+                    ${state.last_roulette_result && state.last_roulette_win_idx != null && items[state.last_roulette_win_idx]
+                      ? `<span class="rl-hub-emo">${getRouletteItemEmoji(items[state.last_roulette_win_idx], mode)}</span>`
+                      : `<span class="rl-hub-go">GO</span>`}
                   </button>
                 </div>
-
-                ${mode === 'menu' && curTheme === 'custom' ? `
-                  <div style="width:100%; display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
-                    ${items.map((it, i) => `
-                      <div style="display:flex; align-items:center; gap:4px; background:#FFFFFF; border:1px solid #E5EAE7; border-radius:var(--radius-btn); padding:4px 8px;">
-                        <span style="font-size:var(--fs-xs); font-weight:800; color:#287D62;">${circledNums[i]}</span>
-                        <input type="text" value="${escHtml(it.label)}" maxlength="12" style="border:none; outline:none; width:100%; min-height:36px; font-size:var(--fs-sm); font-weight:600; color:var(--text-primary); background:transparent;" onchange="updateCustomMenuSlot(${i}, this.value)" />
-                      </div>
-                    `).join("")}
-                  </div>
-                ` : ''}
-
-                ${state.last_roulette_result ? `
-                  <div class="roulette-result-banner" style="width:100%; background:#EEF8F3; border:1.5px solid #287D62; border-radius:var(--radius-btn); padding:12px 14px;">
-                    <div style="font-size:var(--fs-xs); font-weight:800; color:#287D62; margin-bottom:2px;">🎯 이번 룰렛 당첨 결과</div>
-                    <div style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary); line-height:1.4;">${escHtml(state.last_roulette_result)}</div>
-                    ${state.last_roulette_desc ? `<div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:3px;">${escHtml(state.last_roulette_desc)}</div>` : ''}
-                    ${mode === 'menu' && state.last_roulette_menu ? `
-                      <div style="margin-top:8px;">
-                        <button class="btn btn-primary" style="min-height:44px; padding:4px 12px; font-size:var(--fs-sm);" onclick="openMeetupFromRouletteMenu()">
-                          ⚡ 이 메뉴로 밥약 번개 열기 →
-                        </button>
-                      </div>
-                    ` : ""}
-                  </div>
-                ` : ""}
-
-                <button class="btn btn-primary" style="width:100%; min-height:48px; font-size:var(--fs-md); font-weight:800;" onclick="spinRouletteWheel()">
-                  ${mode === 'reward' ? `🎁 리워드 룰렛 돌리기 (티켓 ${st.coffeeTickets}장)` : `🎯 공강 메뉴 룰렛 돌리기 (무료)`}
-                </button>
               </div>
+
+              ${mode === 'menu' && curTheme === 'custom' ? `
+                <div class="rl-custom-grid">
+                  ${items.map((it, i) => `
+                    <label class="rl-custom-slot">
+                      <span>${circledNums[i]}</span>
+                      <input type="text" value="${escHtml(it.label)}" maxlength="12" aria-label="${i + 1}번 칸 메뉴" onchange="updateCustomMenuSlot(${i}, this.value)" />
+                    </label>
+                  `).join("")}
+                </div>
+              ` : ''}
+
+              ${state.last_roulette_result ? `
+                <div class="rl-result" aria-live="polite">
+                  ${mode === 'menu' && state.last_roulette_menu ? `
+                    <div class="rl-result-kicker">오늘의 메뉴는</div>
+                    <div class="rl-result-name">${escHtml(String(state.last_roulette_menu.label || "").replace(/^[^\w가-힣]+/, ""))} <span aria-hidden="true">${getRouletteItemEmoji(state.last_roulette_menu, mode)}</span></div>
+                    <div class="rl-result-desc">${escHtml(state.last_roulette_menu.full || "")}${state.last_roulette_menu.loc ? ` · ${escHtml(state.last_roulette_menu.loc)}` : ""}</div>
+                  ` : `
+                    <div class="rl-result-kicker">당첨!</div>
+                    <div class="rl-result-name is-reward">${escHtml(state.last_roulette_result)}</div>
+                    ${state.last_roulette_desc ? `<div class="rl-result-desc">${escHtml(state.last_roulette_desc)}</div>` : ""}
+                  `}
+                </div>
+                <div class="rl-actions">
+                  <button type="button" class="rl-btn-secondary" onclick="spinRouletteWheel()">다시 돌리기</button>
+                  ${mode === 'menu' && state.last_roulette_menu
+                    ? `<button type="button" class="rl-btn-primary" onclick="openMeetupFromRouletteMenu()">🍚 이 메뉴로 밥약 열기</button>`
+                    : `<button type="button" class="rl-btn-primary" onclick="state.roulette_subtab='wallet'; render();">리워드 지갑 보기</button>`}
+                </div>
+              ` : `
+                <div class="rl-actions">
+                  <button type="button" class="rl-btn-primary is-full" onclick="spinRouletteWheel()">${mode === 'reward' ? `🎁 리워드 룰렛 돌리기 · 티켓 ${st.coffeeTickets}장` : '룰렛 돌리기 (무료)'}</button>
+                </div>
+              `}
             </div>
           `}
         </div>
       `;
+    }
+
+    function getRouletteItemEmoji(it, mode) {
+      if (!it) return "🍽️";
+      if (mode === "reward") {
+        return ({ boost: "⚡", extra_post: "➕", temp: "🌡️", ticket: "🎟️", boost_score: "🚀" })[it.type] || "🎁";
+      }
+      const lead = String(it.label || "").match(/^(\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*)/u);
+      if (lead) return lead[1];
+      const s = `${it.label || ""} ${it.full || ""}`;
+      if (/카레/.test(s)) return "🍛";
+      if (/떡볶이|분식/.test(s)) return "🍢";
+      if (/김밥/.test(s)) return "🍙";
+      if (/초밥|스시|회/.test(s)) return "🍣";
+      if (/파스타/.test(s)) return "🍝";
+      if (/피자/.test(s)) return "🍕";
+      if (/국밥|국물|탕|찌개/.test(s)) return "🍲";
+      if (/마라/.test(s)) return "🌶️";
+      if (/돈까스|돈가스|까스/.test(s)) return "🍱";
+      if (/샌드위치|서브웨이|버거|맥도/.test(s)) return "🥪";
+      if (/칼국수|국수|라멘|우동|면/.test(s)) return "🍜";
+      if (/치킨/.test(s)) return "🍗";
+      if (/카페|커피|라떼|공차|버블/.test(s)) return "☕";
+      if (/학식|학생회관|식당/.test(s)) return "🍚";
+      return typeof getCatEmoji === "function" ? (getCatEmoji(s, "") === "✨" ? "🍽️" : getCatEmoji(s, "")) : "🍽️";
     }
 
     const PLAZA_TALK_TTL_MS = 3 * 24 * 60 * 60 * 1000;
@@ -8691,13 +8717,23 @@
 
           <!-- FLOW 6: 광장 상단 바로가기 2열 카드 (메뉴 룰렛 · 출석 스탬프) -->
           <div class="v2-plaza-shortcuts">
-            <button type="button" class="v2-plaza-sc-card ${state.plaza_view === 'roulette' ? 'active' : ''}" onclick="state.plaza_view=(state.plaza_view==='roulette'?'balance':'roulette'); state.plaza_subtab='roulette'; render();">
-              <span style="font-size:20px; line-height:1;">🎲</span>
-              <span style="min-width:0; text-align:left;">
-                <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">메뉴 룰렛</span>
-                <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">오늘 뭐 먹지?</span>
-              </span>
-            </button>
+            ${state.plaza_view === 'roulette' ? `
+              <button type="button" class="v2-plaza-sc-card" onclick="state.plaza_view='balance'; render();">
+                <span style="font-size:20px; line-height:1;">⚖️</span>
+                <span style="min-width:0; text-align:left;">
+                  <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">밸런스 게임</span>
+                  <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">투표 ${allPolls.length}개 · 골라 보기</span>
+                </span>
+              </button>
+            ` : `
+              <button type="button" class="v2-plaza-sc-card" onclick="state.plaza_view='roulette'; state.roulette_subtab='wheel'; render();">
+                <span style="font-size:20px; line-height:1;">🎲</span>
+                <span style="min-width:0; text-align:left;">
+                  <span style="display:block; font-size:13px; font-weight:800; color:#191F28;">메뉴 룰렛</span>
+                  <span style="display:block; font-size:11px; color:#6B7684; margin-top:1px;">오늘 뭐 먹지?</span>
+                </span>
+              </button>
+            `}
             <button type="button" class="v2-plaza-sc-card" onclick="state.checkin_sheet_preview=true; render();">
               <span style="font-size:20px; line-height:1;">🗓️</span>
               <span style="min-width:0; text-align:left;">
