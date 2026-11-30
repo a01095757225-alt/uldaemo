@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv5b" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv9" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -3396,7 +3396,11 @@
           state.active_modal
           || (state.nav_tab !== "홈" && state.nav_tab !== "광장")
         );
-        const rightHtml = hideRightPanel ? "" : renderPcRightSidePanel(unreadCnt, newNoticeCnt);
+        const pcDetailPost = (!state.active_modal && state.nav_tab === "홈" && state.pc_detail_post_id != null)
+          ? (DB.posts || []).find(p => Number(p.id) === Number(state.pc_detail_post_id))
+          : null;
+        if (state.pc_detail_post_id != null && !pcDetailPost) state.pc_detail_post_id = null;
+        const rightHtml = hideRightPanel ? "" : (pcDetailPost ? renderPcDetailPanel(pcDetailPost) : renderPcRightSidePanel(unreadCnt, newNoticeCnt));
 
         const routeKey = `${state.active_modal || 'tab'}:${state.nav_tab}:${state.active_chat_post_id || ''}`;
         const routeChanged = (window._lastRouteKey !== routeKey);
@@ -3407,7 +3411,7 @@
         const isMobileChatOpen = (!isPC() && state.nav_tab === "채팅" && !state.active_modal && !state.chat_list_mode && state.active_chat_post_id);
 
         root.innerHTML = `
-          <div class="app-layout ${hideRightPanel ? 'no-right-panel' : ''} ${(!state.active_modal && state.nav_tab === '채팅') ? 'is-chat-layout' : ''} ${(!state.active_modal && state.nav_tab === '지도') ? 'is-map-layout' : ''}">
+          <div class="app-layout ${hideRightPanel ? 'no-right-panel' : ''} ${pcDetailPost && !hideRightPanel ? 'has-detail-panel' : ''} ${(!state.active_modal && state.nav_tab === '채팅') ? 'is-chat-layout' : ''} ${(!state.active_modal && state.nav_tab === '지도') ? 'is-map-layout' : ''}">
             ${sidebarHtml}
             <main class="main-col">
               ${(state.nav_tab === "홈" && !state.active_modal) ? `
@@ -4575,6 +4579,7 @@
     function switchTab(tab) {
       state.nav_tab = tab;
       state.active_modal = null;
+      state.pc_detail_post_id = null;
       state.sort_menu_open = false;
       if (tab === "채팅") {
         // 대화 탭을 누르면 항상 대화방이 접힌 목록 상태로 시작
@@ -4740,7 +4745,7 @@
       const isNewCard = (window._justCreatedPostId === post.id);
       const authorAvatar = (author.avatar || "🐶").split(" ")[0];
       return `
-        <div class="v2-meetup-card ${isNewCard ? 'card-pop-new' : ''}" onclick="openDetailModal(${post.id})" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:15px 16px; cursor:pointer;">
+        <div class="v2-meetup-card ${isNewCard ? 'card-pop-new' : ''} ${Number(state.pc_detail_post_id) === Number(post.id) ? 'is-selected' : ''}" data-post-id="${post.id}" onclick="openDetailModal(${post.id})" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:15px 16px; cursor:pointer;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
             <span style="font-size:var(--fs-xs); font-weight:700; color:${cBadge.color}; background:${cBadge.bg}; padding:3px 9px; border-radius:var(--radius-chip); flex-shrink:0;">${escHtml(cleanCatLabel)}</span>
             ${topRightBadgeHtml}
@@ -6096,6 +6101,7 @@
         syncCreateTimeFromParts();
       }
       closeCreateDateTimeSheet();
+      if (typeof updateCreatePreview === "function") updateCreatePreview();
     }
 
     function closeCreateDateTimeSheet() {
@@ -6321,16 +6327,8 @@
     function setCreateStyleChip(styleVal, btnEl) {
       const inp = document.getElementById("c_style");
       if (inp) inp.value = styleVal;
-      document.querySelectorAll(".create-style-chip").forEach(el => {
-        el.style.background = "#F7F9F8";
-        el.style.color = "var(--text-secondary)";
-        el.style.border = "1px solid transparent";
-      });
-      if (btnEl) {
-        btnEl.style.background = "#EEF8F3";
-        btnEl.style.color = "#287D62";
-        btnEl.style.border = "1.5px solid #287D62";
-      }
+      document.querySelectorAll(".create-style-chip").forEach(el => el.classList.remove("is-on"));
+      if (btnEl) btnEl.classList.add("is-on");
     }
 
     function setCreateCat(cat) {
@@ -6350,10 +6348,39 @@
       }
     }
 
+    // ===== Figma FLOW 3 / PC 3 · 번개 만들기 3단계 + 컴퓨터 실시간 미리보기 =====
+    // 입력칸 id(c_*)는 그대로 유지해 submitCreatePost()와 호환됩니다.
+    // 화면이 다시 그려져도 입력값·단계가 사라지지 않도록 기존 DOM에서 초안을 읽어 이어 씁니다.
+    const CREATE_STEP_META = [
+      { n: 1, label: "무엇을", title: "무엇을 함께 할까요?", pcTitle: "어떤 번개를 열까요?", pcSub: "카테고리를 고르고, 제목은 시간과 장소가 보이게 짧게 적어 주세요" },
+      { n: 2, label: "언제", title: "언제 만날까요?", pcTitle: "언제 만날까요?", pcSub: "공강 추천이나 빠른 선택으로 바로 정할 수 있어요" },
+      { n: 3, label: "어디서 · 몇 명", title: "어디서, 몇 명이서 만날까요?", pcTitle: "어디서, 몇 명이서 만날까요?", pcSub: "지도에는 건물 단위로만 표시돼요" }
+    ];
+    const CREATE_TIPS = {
+      1: ["제목은 20자 안쪽이 한눈에 읽혀요", "시간과 장소는 다음 단계에서 정하니 지금은 적지 않아도 돼요"],
+      2: ["내 시간표를 등록하면 공강 시간을 먼저 추천해 드려요", "30분~1시간 뒤 번개가 신청이 가장 빨리 모여요"],
+      3: ["처음 만나는 자리는 3~4명이 가장 편해요", "분위기를 고르면 비슷한 성향의 학우가 신청해요"]
+    };
+
+    function readCreateDraftFromDom() {
+      const wiz = document.getElementById("create-wizard");
+      if (!wiz) return null;
+      const val = (id) => { const el = document.getElementById(id); return el ? el.value : ""; };
+      const chk = (id) => { const el = document.getElementById(id); return el ? el.checked : false; };
+      return {
+        step: Number(wiz.getAttribute("data-step") || 1),
+        cat: val("c_cat"), catCustom: val("c_cat_custom"), title: val("c_title"),
+        date: val("c_date"), time: val("c_time"), loc: val("c_loc"),
+        max: val("c_max"), style: val("c_style"),
+        boost: chk("c_use_boost"), official: chk("c_official")
+      };
+    }
+
     function renderCreateModal() {
-      const buildingList = Object.keys(ULSAN_CAMPUS_COORDS);
-      const prefillTitle = state.prefill_title || "";
-      const defaultCat = state.prefill_cat || "🍚 밥약";
+      const draft = readCreateDraftFromDom();
+      const step = draft ? Math.min(3, Math.max(1, draft.step)) : 1;
+      const prefillTitle = draft ? draft.title : (state.prefill_title || "");
+      const defaultCat = (draft && draft.cat) || state.prefill_cat || "🍚 밥약";
       const catPresets = [
         ...UNIFIED_CATEGORIES.map(c => ({ val: c.val, label: c.label })),
         { val: "💬 기타", label: "기타" }
@@ -6366,161 +6393,344 @@
       const totalLimit = myTier.dailyLimit + extraCnt;
       const rem = Math.max(0, totalLimit - used);
       const freeSlots = typeof getMyQuickFreeSlotsForCreate === "function" ? getMyQuickFreeSlotsForCreate() : [];
+      const isCustomCat = defaultCat === "💬 기타" || !catPresets.some(c => c.val === defaultCat || String(defaultCat).includes(c.label));
+      const curMax = Math.min(10, Math.max(2, parseInt((draft && draft.max) || "3", 10) || 3));
+      const styles = ["간단한 스몰토크 환영", "가볍게 밥만", "조용히 각자 할일", "텐션 높게 놀아요", "편하게 수다 떨어요"];
+      const curStyle = (draft && draft.style) || styles[0];
+      const meta = CREATE_STEP_META[step - 1];
+      const closeJs = "state.active_modal=null; state.prefill_title=''; state.prefill_loc=''; render();";
+      setTimeout(updateCreatePreview, 0);
+
+      // 기본 시간: 미리 정한 값이 없으면 지금부터 30분 뒤(10분 단위 올림)
+      const soon = new Date(Date.now() + 30 * 60000);
+      soon.setMinutes(Math.ceil(soon.getMinutes() / 10) * 10, 0, 0);
+      const soonDate = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, "0")}-${String(soon.getDate()).padStart(2, "0")}`;
+      const soonTime = `${String(soon.getHours()).padStart(2, "0")}:${String(soon.getMinutes()).padStart(2, "0")}`;
+      const hasPrefillWhen = Boolean(state.prefill_date || state.prefill_time);
+      const initDate = (draft && draft.date) || state.prefill_date || (hasPrefillWhen ? getTodayStr() : soonDate);
+      const initRaw = (draft && draft.time) || state.prefill_time || soonTime;
+      const initT = String(initRaw).split(":");
+      const initH24 = parseInt(initT[0], 10) || 12;
+      const initM = String((Math.round((parseInt(initT[1], 10) || 30) / 5) * 5) % 60).padStart(2, "0");
+      const initAmPm = initH24 >= 12 ? "PM" : "AM";
+      const initH12 = (initH24 % 12) || 12;
+      const initVal = `${String(initH24).padStart(2, "0")}:${initM}`;
+
+      const stepNumsHtml = CREATE_STEP_META.map((s, i) => `
+        ${i > 0 ? '<span class="cw-step-line" aria-hidden="true"></span>' : ''}
+        <button type="button" class="cw-step-num ${s.n === step ? 'is-current' : ''} ${s.n < step ? 'is-done' : ''}" data-step-btn="${s.n}" onclick="goCreateStep(${s.n})" ${s.n > step ? 'disabled' : ''}>
+          <span class="cw-step-dot">${s.n < step ? '✓' : s.n}</span><span>${s.label}</span>
+        </button>
+      `).join("");
 
       return `
-        <div style="max-width:920px;">
-          <div class="v3-modal-head">
-            <div class="v3-modal-head-left">
-              ${renderV3BackBtn("state.active_modal=null; state.prefill_title=''; state.prefill_loc=''; render();", "번개 만들기 닫기")}
-              <h1 style="margin:0; font-size:var(--fs-2xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.02em; line-height:1.25;">번개 만들기</h1>
-            </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <button type="button" onclick="openBlindPreviewModal()" style="min-height:44px; border:none; background:none; padding:2px 0; font-size:var(--fs-sm); font-weight:700; color:#287D62; cursor:pointer; text-decoration:underline;">${escHtml(COPY.blindNotice)}</button>
-              <span style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); background:#F7F9F8; padding:6px 12px; border-radius:var(--radius-chip);">${escHtml(COPY.createDailyRemain(rem))}</span>
-              ${boostCnt > 0 ? `<span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; background:#EEF8F3; padding:6px 10px; border-radius:var(--radius-chip);">부스트권 ${boostCnt}개</span>` : ""}
-            </div>
+        <div id="create-wizard" class="cw-root" data-step="${step}" oninput="scheduleCreatePreview()" onclick="scheduleCreatePreview()" onkeydown="createWizardKeydown(event)">
+          <div class="cw-mobile-head">
+            <button type="button" class="cw-icon-btn" aria-label="${step > 1 ? '이전 단계' : '번개 만들기 닫기'}" onclick="createWizardBack()">
+              <span class="cw-head-icon" data-when="first">✕</span><span class="cw-head-icon" data-when="later">‹</span>
+            </button>
+            <div class="cw-mobile-title">번개 만들기</div>
+            <div class="cw-mobile-count"><span data-step-count>${step}</span>/3</div>
+          </div>
+          <div class="cw-progress" aria-hidden="true">
+            ${[1, 2, 3].map(n => `<span class="cw-progress-seg ${n <= step ? 'is-on' : ''}" data-seg="${n}"></span>`).join("")}
           </div>
 
-          <div style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:22px;">
-            <!-- 카테고리 심플 알약 칩 (홈/관심 카테고리와 단일 상수 공유) -->
-            <div style="margin-bottom:20px; padding-bottom:18px; border-bottom:1px solid #F2F4F3;">
-              <div style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); margin-bottom:10px;">카테고리</div>
-              <div class="h-scroll-row" style="display:flex; gap:8px;">
-                ${catPresets.map(c => {
-                  const isSel = (c.val === defaultCat || String(defaultCat).includes(c.label));
-                  return `
-                    <button type="button" id="cat_chip_${encodeURIComponent(c.val)}" class="cat-btn cat-quick-chip ${isSel ? 'active' : ''}" style="min-height:44px; padding:0 16px; font-size:var(--fs-md);" onclick="setCreateCat('${c.val}')">${c.label}</button>
-                  `;
-                }).join("")}
+          <div class="cw-layout">
+            <div class="cw-main">
+              <div class="cw-pc-head">
+                <div>
+                  <h1 class="cw-pc-title">번개 만들기</h1>
+                  <p class="cw-pc-sub">3단계, 1분이면 끝나요 · ${escHtml(COPY.createDailyRemain(rem))}</p>
+                </div>
+                ${boostCnt > 0 ? `<span class="cw-boost-pill">부스트권 ${boostCnt}개</span>` : ""}
               </div>
-              <input id="c_cat" type="hidden" value="${escHtml(defaultCat)}" />
-              <div id="c_cat_custom_wrap" style="display:none; margin-top:10px;">
-                <input id="c_cat_custom" class="input" style="background:#F7F9F8; border:none; border-radius:var(--radius-input); margin-bottom:0;" placeholder="새로운 카테고리 입력 (예: 밴드, 사진)" oninput="document.getElementById('c_cat').value = this.value.trim() || '💬 기타'" />
-              </div>
-            </div>
+              <div class="cw-step-nums" role="tablist" aria-label="번개 만들기 단계">${stepNumsHtml}</div>
 
-            <!-- PC 2열 / 모바일 1열 모던 폼 -->
-            <div class="pc-create-grid">
-              <!-- 좌측 열: 제목 + 시간 -->
-              <div>
-                <div style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); margin-bottom:8px;">번개 제목</div>
-                <input id="c_title" class="input" value="${escHtml(prefillTitle)}" placeholder="예: 학생회관 학식 같이 먹어요" style="height:48px; background:#F7F9F8; border:none; border-radius:var(--radius-input); font-size:var(--fs-lg); font-weight:600; padding:0 16px; margin-bottom:10px;" />
-                <div id="create-title-chips-wrap" class="h-scroll-row" style="display:flex; gap:6px; margin-bottom:22px;">
-                  ${renderCreateTitleChipsHtml(defaultCat)}
-                </div>
+              <div class="cw-card">
+                <!-- 1단계 · 무엇을 -->
+                <section class="cw-step" data-step-panel="1">
+                  <h2 class="cw-step-title"><span class="cw-only-mobile">무엇을 함께 할까요?</span><span class="cw-only-pc">어떤 번개를 열까요?</span></h2>
+                  <p class="cw-step-sub cw-only-pc">${escHtml(CREATE_STEP_META[0].pcSub)}</p>
+                  <div class="cw-cat-grid" role="radiogroup" aria-label="카테고리">
+                    ${catPresets.map(c => {
+                      const isSel = c.val === "💬 기타" ? isCustomCat : (c.val === defaultCat || String(defaultCat).includes(c.label));
+                      const emo = String(c.val).split(" ")[0];
+                      return `<button type="button" id="cat_chip_${encodeURIComponent(c.val)}" class="cat-btn cat-quick-chip cw-cat-btn ${isSel ? 'active' : ''}" onclick="setCreateCat('${c.val}')"><span class="cw-cat-emoji" aria-hidden="true">${emo}</span><span>${c.label}</span></button>`;
+                    }).join("")}
+                  </div>
+                  <input id="c_cat" type="hidden" value="${escHtml(defaultCat)}" />
+                  <div id="c_cat_custom_wrap" style="display:${isCustomCat ? 'block' : 'none'}; margin-top:10px;">
+                    <input id="c_cat_custom" class="input cw-input" value="${escHtml((draft && draft.catCustom) || '')}" placeholder="새로운 카테고리 입력 (예: 밴드, 사진)" oninput="document.getElementById('c_cat').value = this.value.trim() || '💬 기타'" />
+                  </div>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <span style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary);">만날 시간</span>
-                  ${freeSlots.length > 0 ? `<span style="font-size:var(--fs-xs); font-weight:700; color:#287D62;">내 시간표 공강 자동 추천</span>` : ""}
-                </div>
-                <div class="h-scroll-row" style="display:flex; gap:6px; margin-bottom:10px;">
-                  ${freeSlots.map(sl => `
-                    <button type="button" class="quick-chip time-quick-chip" style="border:1px solid #287D62; background:#EEF8F3; color:#287D62;" onclick="applyQuickFreeSlotToCreate('${sl.date}', '${sl.time}')">${escHtml(sl.label.replace(/^[^\w가-힣]+\s*/, ''))}</button>
-                  `).join("")}
-                  <button type="button" id="time_chip_now" class="quick-chip time-quick-chip" style="border:none; background:#F7F9F8; color:var(--text-secondary);" onclick="setCreateQuickTime('now')">지금(+10분)</button>
-                  <button type="button" id="time_chip_30min" class="quick-chip time-quick-chip" style="border:none; background:#F7F9F8; color:var(--text-secondary);" onclick="setCreateQuickTime('30min')">30분 뒤</button>
-                  <button type="button" id="time_chip_1hour" class="quick-chip time-quick-chip" style="border:none; background:#F7F9F8; color:var(--text-secondary);" onclick="setCreateQuickTime('1hour')">1시간 뒤</button>
-                  <button type="button" id="time_chip_dinner" class="quick-chip time-quick-chip" style="border:none; background:#F7F9F8; color:var(--text-secondary);" onclick="setCreateQuickTime('dinner')">오늘 18:30</button>
-                  <button type="button" id="time_chip_tomorrow_lunch" class="quick-chip time-quick-chip" style="border:none; background:#F7F9F8; color:var(--text-secondary);" onclick="setCreateQuickTime('tomorrow_lunch')">내일 점심</button>
-                </div>
-                ${(() => {
-                  const initDate = state.prefill_date || getTodayStr();
-                  const initT = String(state.prefill_time || "12:30").split(":");
-                  const initH24 = parseInt(initT[0], 10) || 12;
-                  const initM = String((Math.round((parseInt(initT[1], 10) || 30) / 5) * 5) % 60).padStart(2, "0");
-                  const initAmPm = initH24 >= 12 ? "PM" : "AM";
-                  const initH12 = (initH24 % 12) || 12;
-                  const initVal = `${String(initH24).padStart(2, "0")}:${initM}`;
-                  return `
-                    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
-                      <button type="button" class="dt-trigger-btn" onclick="openCreateDateTimeSheet('date')">
-                        <span style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                          <span id="c_date_label" style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(formatCreateDateLabel(initDate))}</span>
-                        </span>
-                        <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; flex-shrink:0;">변경 ›</span>
-                      </button>
-                      <button type="button" class="dt-trigger-btn" onclick="openCreateDateTimeSheet('time')">
-                        <span style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
-                          <span id="c_time_label" style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(formatCreateTimeLabel(initVal))}</span>
-                        </span>
-                        <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; flex-shrink:0;">변경 ›</span>
-                      </button>
-                      <input id="c_date" type="hidden" value="${escHtml(initDate)}" />
-                      <input id="c_time_ampm" type="hidden" value="${initAmPm}" />
-                      <input id="c_time_hour" type="hidden" value="${initH12}" />
-                      <input id="c_time_min" type="hidden" value="${initM}" />
-                      <input id="c_time" type="hidden" value="${escHtml(initVal)}" />
+                  <label class="cw-label" for="c_title">번개 제목 <span class="cw-count"><span id="c_title_count">${String(prefillTitle).length}</span> / 30</span></label>
+                  <input id="c_title" class="input cw-input cw-input-lg" maxlength="30" value="${escHtml(prefillTitle)}" placeholder="예: 학생회관 학식 같이 먹어요" autocomplete="off" />
+                  <div id="create-title-chips-wrap" class="h-scroll-row cw-chip-row">${renderCreateTitleChipsHtml(defaultCat)}</div>
+                  <button type="button" class="cw-blind-link" onclick="openBlindPreviewModal()">🔒 ${escHtml(COPY.blindNotice)}</button>
+                </section>
+
+                <!-- 2단계 · 언제 -->
+                <section class="cw-step" data-step-panel="2">
+                  <h2 class="cw-step-title">언제 만날까요?</h2>
+                  <p class="cw-step-sub cw-only-pc">${escHtml(CREATE_STEP_META[1].pcSub)}</p>
+                  ${freeSlots.length > 0 ? `
+                    <div class="cw-label">📅 내 공강 추천</div>
+                    <div class="h-scroll-row cw-chip-row">
+                      ${freeSlots.map(sl => `<button type="button" class="quick-chip time-quick-chip cw-chip cw-chip-strong" onclick="applyQuickFreeSlotToCreate('${sl.date}', '${sl.time}')">${escHtml(sl.label.replace(/^[^\w가-힣]+\s*/, ''))}</button>`).join("")}
+                    </div>` : ""}
+                  <div class="cw-label">빠른 선택</div>
+                  <div class="h-scroll-row cw-chip-row">
+                    <button type="button" id="time_chip_now" class="quick-chip time-quick-chip cw-chip" onclick="setCreateQuickTime('now')">지금(+10분)</button>
+                    <button type="button" id="time_chip_30min" class="quick-chip time-quick-chip cw-chip" onclick="setCreateQuickTime('30min')">30분 뒤</button>
+                    <button type="button" id="time_chip_1hour" class="quick-chip time-quick-chip cw-chip" onclick="setCreateQuickTime('1hour')">1시간 뒤</button>
+                    <button type="button" id="time_chip_dinner" class="quick-chip time-quick-chip cw-chip" onclick="setCreateQuickTime('dinner')">오늘 18:30</button>
+                    <button type="button" id="time_chip_tomorrow_lunch" class="quick-chip time-quick-chip cw-chip" onclick="setCreateQuickTime('tomorrow_lunch')">내일 점심</button>
+                  </div>
+                  <div class="cw-label">직접 고르기</div>
+                  <div style="display:flex; flex-direction:column; gap:8px;">
+                    <button type="button" class="dt-trigger-btn" onclick="openCreateDateTimeSheet('date')">
+                      <span style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span id="c_date_label" style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(formatCreateDateLabel(initDate))}</span>
+                      </span>
+                      <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; flex-shrink:0;">변경 ›</span>
+                    </button>
+                    <button type="button" class="dt-trigger-btn" onclick="openCreateDateTimeSheet('time')">
+                      <span style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                        <span id="c_time_label" style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(formatCreateTimeLabel(initVal))}</span>
+                      </span>
+                      <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; flex-shrink:0;">변경 ›</span>
+                    </button>
+                    <input id="c_date" type="hidden" value="${escHtml(initDate)}" />
+                    <input id="c_time_ampm" type="hidden" value="${initAmPm}" />
+                    <input id="c_time_hour" type="hidden" value="${initH12}" />
+                    <input id="c_time_min" type="hidden" value="${initM}" />
+                    <input id="c_time" type="hidden" value="${escHtml(initVal)}" />
+                  </div>
+                  <div class="cw-summary" id="c_when_summary"></div>
+                </section>
+
+                <!-- 3단계 · 어디서 · 몇 명 -->
+                <section class="cw-step" data-step-panel="3">
+                  <h2 class="cw-step-title">어디서, 몇 명이서 만날까요?</h2>
+                  <label class="cw-label" for="c_loc">만날 장소</label>
+                  <div style="position:relative;">
+                    <div style="display:flex; align-items:center; background:#F7F9F8; border-radius:var(--radius-card); padding-right:6px;">
+                      <input id="c_loc" class="input" value="${escHtml((draft && draft.loc) || state.prefill_loc || '22호관 학생회관')}" placeholder="호관 또는 장소 검색" autocomplete="off" oninput="renderCreateComboOptions('loc', this.value); document.getElementById('c_loc_dropdown').style.display='block';" onfocus="renderCreateComboOptions('loc', ''); document.getElementById('c_loc_dropdown').style.display='block';" onblur="setTimeout(()=>{ const d=document.getElementById('c_loc_dropdown'); if(d) d.style.display='none'; }, 160)" style="flex:1; height:48px; background:transparent; border:none; border-radius:var(--radius-card); font-size:var(--fs-md); font-weight:600; padding:0 12px 0 16px; margin-bottom:0;" />
+                      <button type="button" title="지우기" aria-label="장소 지우기" onmousedown="event.preventDefault(); clearCreateComboInput('loc')" style="width:32px; height:32px; border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-md); font-weight:700; cursor:pointer; border-radius:50%; flex-shrink:0;">✕</button>
+                      <button type="button" title="전체 호관 보기" aria-label="전체 호관 보기" onmousedown="event.preventDefault(); toggleCreateComboDropdown('loc', true)" style="width:34px; height:34px; border:none; background:#FFFFFF; color:#287D62; font-size:var(--fs-sm); font-weight:800; cursor:pointer; border-radius:var(--radius-btn); box-shadow:0 1px 3px rgba(0,0,0,0.06); flex-shrink:0;">▾</button>
                     </div>
-                  `;
-                })()}
+                    <div id="c_loc_dropdown" style="display:none; position:absolute; left:0; right:0; top:52px; max-height:220px; overflow-y:auto; background:#FFFFFF; border:1.5px solid #D5E4DC; border-radius:var(--radius-card); box-shadow:0 10px 26px rgba(17,24,39,0.12); z-index:90;"></div>
+                  </div>
+                  <p class="cw-hint">🔒 지도에는 건물 단위로만 표시돼요</p>
+
+                  <div class="cw-label">모집 인원 (나 포함)</div>
+                  <div class="cw-qty" role="group" aria-label="모집 인원">
+                    <button type="button" class="cw-qty-btn" aria-label="한 명 줄이기" onclick="setCreateQty(-1)">−</button>
+                    <span class="cw-qty-val" aria-live="polite"><span id="c_max_label">${curMax}</span>명</span>
+                    <button type="button" class="cw-qty-btn is-plus" aria-label="한 명 늘리기" onclick="setCreateQty(1)">+</button>
+                  </div>
+                  <input id="c_max" type="hidden" value="${curMax}" />
+
+                  <div class="cw-label">모임 분위기</div>
+                  <div class="cw-style-row">
+                    ${styles.map(st => `<button type="button" class="quick-chip create-style-chip cw-style-chip ${st === curStyle ? 'is-on' : ''}" onclick="setCreateStyleChip('${st}', this)">${st}</button>`).join("")}
+                  </div>
+                  <input id="c_style" type="hidden" value="${escHtml(curStyle)}" />
+
+                  ${boostCnt > 0 ? `
+                    <label class="cw-option">
+                      <span style="display:flex; align-items:center; gap:8px;">
+                        <input id="c_use_boost" type="checkbox" ${(draft ? draft.boost : state.prefill_boost) ? 'checked' : ''} style="width:16px; height:16px; accent-color:#287D62;" />
+                        <span>⚡ 상단 부스트권 사용하기 (3시간 동안 상단 노출)</span>
+                      </span>
+                      <span class="cw-option-pill">${boostCnt}개 보유</span>
+                    </label>` : ''}
+                  ${isCurrentUserAdmin() ? `
+                    <label class="cw-option is-admin">
+                      <span style="display:flex; align-items:center; gap:8px;">
+                        <input id="c_official" type="checkbox" ${draft && draft.official ? 'checked' : ''} style="width:16px; height:16px; accent-color:#F59E0B;" />
+                        <span>운영진 공식 번개로 등록 (피드 최상단 강조)</span>
+                      </span>
+                    </label>` : ''}
+                </section>
               </div>
 
-              <!-- 우측 열: 장소 + 인원 + 분위기 -->
-              <div class="pc-create-col-right">
-                <div style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); margin-bottom:8px;">만날 장소 (건물 단위 표시)</div>
-                <div style="position:relative; margin-bottom:20px;">
-                  <div style="display:flex; align-items:center; background:#F7F9F8; border-radius:var(--radius-card); padding-right:6px;">
-                    <input id="c_loc" class="input" value="${escHtml(state.prefill_loc || '22호관 학생회관')}" placeholder="호관 또는 장소 검색" autocomplete="off" oninput="renderCreateComboOptions('loc', this.value); document.getElementById('c_loc_dropdown').style.display='block';" onfocus="renderCreateComboOptions('loc', ''); document.getElementById('c_loc_dropdown').style.display='block';" onblur="setTimeout(()=>{ const d=document.getElementById('c_loc_dropdown'); if(d) d.style.display='none'; }, 160)" style="flex:1; height:48px; background:transparent; border:none; border-radius:var(--radius-card); font-size:var(--fs-md); font-weight:600; padding:0 12px 0 16px; margin-bottom:0;" />
-                    <button type="button" title="지우기" onmousedown="event.preventDefault(); clearCreateComboInput('loc')" style="width:32px; height:32px; border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-md); font-weight:700; cursor:pointer; border-radius:50%; flex-shrink:0;">✕</button>
-                    <button type="button" title="전체 호관 보기" onmousedown="event.preventDefault(); toggleCreateComboDropdown('loc', true)" style="width:34px; height:34px; border:none; background:#FFFFFF; color:#287D62; font-size:var(--fs-sm); font-weight:800; cursor:pointer; border-radius:var(--radius-btn); box-shadow:0 1px 3px rgba(0,0,0,0.06); flex-shrink:0;">▾</button>
-                  </div>
-                  <div id="c_loc_dropdown" style="display:none; position:absolute; left:0; right:0; top:52px; max-height:220px; overflow-y:auto; background:#FFFFFF; border:1.5px solid #D5E4DC; border-radius:var(--radius-card); box-shadow:0 10px 26px rgba(17,24,39,0.12); z-index:90;"></div>
+              <div class="cw-footer create-sticky-submit">
+                <p class="cw-remain cw-only-mobile">${escHtml(COPY.createDailyRemain(rem))}</p>
+                <div class="cw-footer-row">
+                  <button type="button" class="cw-btn-secondary cw-only-pc" onclick="${step > 1 ? 'createWizardBack()' : closeJs}" data-footer-back>${step > 1 ? '이전' : '취소'}</button>
+                  <span class="cw-footer-hint cw-only-pc"><span data-step-count>${step}</span> / 3단계 · Enter로 다음</span>
+                  <button type="button" class="cw-btn-primary" data-footer-next onclick="createWizardNext()">${step === 3 ? '번개 열기' : '다음'}</button>
                 </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                  <span style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary);">모집 인원 (나 포함)</span>
-                  <span style="font-size:var(--fs-xs); color:var(--text-secondary); font-weight:600;">최대 10명</span>
-                </div>
-                <div style="display:flex; align-items:center; gap:6px; background:#F7F9F8; padding:6px; border-radius:var(--radius-card); margin-bottom:20px; flex-wrap:wrap;">
-                  ${[2, 3, 4, 5, 6].map(n => `
-                    <button type="button" id="max_chip_${n}" class="quick-chip max-quick-chip ${n === 3 ? 'active' : ''}" style="flex:1; min-width:44px; min-height:44px; justify-content:center; border:none; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:700;" onclick="setCreateMax(${n})">${n}명</button>
-                  `).join("")}
-                  <button type="button" id="max_chip_custom" class="quick-chip max-quick-chip" style="min-width:52px; min-height:44px; justify-content:center; border:none; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:700;" onclick="toggleCreateMaxCustom()">직접</button>
-                  <div id="c_max_custom_wrap" style="display:none; align-items:center; gap:4px; background:#FFFFFF; border:1.5px solid #287D62; border-radius:var(--radius-btn); padding:0 8px; height:44px; width:88px;">
-                    <input id="c_max_custom" type="number" min="2" max="10" placeholder="2~10" oninput="setCreateMaxCustom(this.value)" style="width:100%; min-width:34px; border:none; background:transparent; font-size:var(--fs-md); font-weight:800; color:var(--text-primary); text-align:center; padding:0; outline:none;" />
-                    <span style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); flex-shrink:0;">명</span>
-                  </div>
-                </div>
-                <input id="c_max" type="hidden" value="3" />
-
-                <div style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); margin-bottom:8px;">모임 분위기</div>
-                <div style="display:flex; flex-wrap:wrap; gap:8px;">
-                  ${["간단한 스몰토크 환영", "가볍게 밥만", "조용히 각자 할일", "텐션 높게 놀아요", "편하게 수다 떨어요"].map((st, idx) => `
-                    <button type="button" class="quick-chip create-style-chip" style="min-height:44px; padding:0 14px; border:${idx === 0 ? '1.5px solid #287D62' : '1px solid transparent'}; background:${idx === 0 ? '#EEF8F3' : '#F7F9F8'}; color:${idx === 0 ? '#287D62' : 'var(--text-secondary)'}; font-size:var(--fs-sm); font-weight:700;" onclick="setCreateStyleChip('${st}', this)">${st}</button>
-                  `).join("")}
-                </div>
-                <input id="c_style" type="hidden" value="간단한 스몰토크 환영" />
               </div>
             </div>
 
-            ${boostCnt > 0 ? `
-              <div style="background:#EEF8F3; border:1px solid #C5E6D6; border-radius:var(--radius-card); padding:12px 14px; margin-top:18px;">
-                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--fs-sm); font-weight:700; color:#1E6B52; cursor:pointer;">
-                  <span style="display:flex; align-items:center; gap:8px;">
-                    <input id="c_use_boost" type="checkbox" ${state.prefill_boost ? 'checked' : ''} style="width:16px; height:16px; accent-color:#287D62;" />
-                    <span>⚡ 상단 부스트권 사용하기 (3시간 동안 상단 슬롯 우선 노출)</span>
-                  </span>
-                  <span style="font-size:var(--fs-xs); font-weight:800; color:#287D62; background:#FFFFFF; padding:3px 9px; border-radius:var(--radius-chip);">${boostCnt}개 보유</span>
-                </label>
+            <!-- PC 3 · 실시간 미리보기 (1024px 이상) -->
+            <aside class="cw-preview" aria-label="번개 미리보기">
+              <div class="cw-preview-head"><span>미리보기</span><span class="cw-live">실시간</span></div>
+              <div class="cw-preview-card" id="cw-preview-card"></div>
+              <div class="cw-tip">
+                <div class="cw-tip-title">💡 이렇게 쓰면 좋아요</div>
+                <ul id="cw-tip-list">${CREATE_TIPS[step].map(t => `<li>${escHtml(t)}</li>`).join("")}</ul>
               </div>
-            ` : ''}
-
-            ${isCurrentUserAdmin() ? `
-              <div style="background:#FFFDF5; border:1px solid #F59E0B; border-radius:var(--radius-card); padding:12px 14px; margin-top:12px;">
-                <label style="display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); font-weight:700; color:#7A4B00; cursor:pointer;">
-                  <input id="c_official" type="checkbox" style="width:16px; height:16px; accent-color:#F59E0B;" />
-                  운영진 공식 번개로 등록 (피드 최상단 강조)
-                </label>
+              <div class="cw-safety">
+                <div class="cw-safety-title">🛡️ 안심 설정</div>
+                <div class="cw-safety-row"><span>신청자 이름 · 학과 공개</span><b>수락 후</b></div>
+                <div class="cw-safety-row"><span>연락처</span><b>공개 안 함</b></div>
               </div>
-            ` : ''}
-
-            <div class="create-sticky-submit" style="position:sticky; bottom:0; z-index:30; background:#FFFFFF; display:flex; justify-content:flex-end; gap:10px; margin-top:20px; padding:14px 0 calc(10px + env(safe-area-inset-bottom, 0px)); border-top:1px solid #F2F4F3;">
-              <button type="button" onclick="state.active_modal=null; state.prefill_title=''; state.prefill_loc=''; render();" style="min-height:48px; padding:0 22px; border-radius:var(--radius-btn); border:none; background:#F7F9F8; color:var(--text-secondary); font-size:var(--fs-md); font-weight:700; cursor:pointer;">취소</button>
-              <button id="btn_submit_create_post" type="button" onclick="submitCreatePost()" style="flex:1; max-width:260px; min-height:48px; border-radius:var(--radius-btn); border:none; background:#287D62; color:#FFFFFF; font-size:var(--fs-lg); font-weight:800; cursor:pointer;">번개 열기</button>
-            </div>
+            </aside>
           </div>
+        </div>
+      `;
+    }
+
+    function getCreateStep() {
+      const wiz = document.getElementById("create-wizard");
+      return wiz ? Number(wiz.getAttribute("data-step") || 1) : 1;
+    }
+
+    function goCreateStep(n) {
+      const wiz = document.getElementById("create-wizard");
+      if (!wiz) return;
+      const step = Math.min(3, Math.max(1, Number(n) || 1));
+      wiz.setAttribute("data-step", String(step));
+      wiz.querySelectorAll("[data-step-count]").forEach(el => { el.textContent = String(step); });
+      wiz.querySelectorAll("[data-seg]").forEach(el => el.classList.toggle("is-on", Number(el.getAttribute("data-seg")) <= step));
+      wiz.querySelectorAll("[data-step-btn]").forEach(el => {
+        const k = Number(el.getAttribute("data-step-btn"));
+        el.classList.toggle("is-current", k === step);
+        el.classList.toggle("is-done", k < step);
+        el.disabled = k > step;
+        const dot = el.querySelector(".cw-step-dot");
+        if (dot) dot.textContent = k < step ? "✓" : String(k);
+      });
+      const nextBtn = wiz.querySelector("[data-footer-next]");
+      if (nextBtn) nextBtn.textContent = step === 3 ? "번개 열기" : "다음";
+      const backBtn = wiz.querySelector("[data-footer-back]");
+      if (backBtn) {
+        backBtn.textContent = step > 1 ? "이전" : "취소";
+        backBtn.setAttribute("onclick", step > 1 ? "createWizardBack()" : "state.active_modal=null; state.prefill_title=''; state.prefill_loc=''; render();");
+      }
+      const tipList = document.getElementById("cw-tip-list");
+      if (tipList) tipList.innerHTML = CREATE_TIPS[step].map(t => `<li>${escHtml(t)}</li>`).join("");
+      updateCreatePreview();
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+      const focusId = step === 1 ? "c_title" : null;
+      if (focusId && window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+        const el = document.getElementById(focusId);
+        if (el) el.focus();
+      }
+    }
+
+    function validateCreateStep(step) {
+      if (step === 1) {
+        const t = (document.getElementById("c_title") || {}).value || "";
+        if (t.trim().length < 2) {
+          showToast("번개 제목을 2글자 이상 적어 주세요.");
+          const el = document.getElementById("c_title");
+          if (el) el.focus();
+          return false;
+        }
+      }
+      if (step === 2) {
+        syncCreateTimeFromParts();
+        const d = (document.getElementById("c_date") || {}).value || getTodayStr();
+        const tm = (document.getElementById("c_time") || {}).value || "00:00";
+        if (d < getTodayStr()) { showToast("과거 날짜로는 번개를 열 수 없어요."); return false; }
+        if (d === getTodayStr()) {
+          const ts = new Date(`${d}T${tm}:00`).getTime();
+          if (!isNaN(ts) && ts <= Date.now()) { showToast("지금 이후 시간으로 골라 주세요."); return false; }
+        }
+      }
+      return true;
+    }
+
+    function createWizardNext() {
+      const step = getCreateStep();
+      if (!validateCreateStep(step)) return;
+      if (step < 3) return goCreateStep(step + 1);
+      submitCreatePost();
+    }
+
+    function createWizardBack() {
+      const step = getCreateStep();
+      if (step > 1) return goCreateStep(step - 1);
+      state.active_modal = null; state.prefill_title = ""; state.prefill_loc = "";
+      render();
+    }
+
+    function createWizardKeydown(ev) {
+      if (!ev || ev.key !== "Enter" || ev.shiftKey || ev.isComposing || ev.keyCode === 229) return;
+      const t = ev.target;
+      if (!t || t.tagName !== "INPUT") return;
+      if (t.id === "c_loc") {
+        const dd = document.getElementById("c_loc_dropdown");
+        if (dd) dd.style.display = "none";
+      }
+      ev.preventDefault();
+      if (getCreateStep() < 3) createWizardNext();
+    }
+
+    function setCreateQty(delta) {
+      const input = document.getElementById("c_max");
+      if (!input) return;
+      const n = Math.min(10, Math.max(2, (parseInt(input.value, 10) || 3) + delta));
+      if ((parseInt(input.value, 10) || 3) + delta > 10) showToast("최대 10명까지 모을 수 있어요.");
+      input.value = String(n);
+      const lbl = document.getElementById("c_max_label");
+      if (lbl) lbl.textContent = String(n);
+      updateCreatePreview();
+    }
+
+    let _createPreviewTimer = null;
+    function scheduleCreatePreview() {
+      clearTimeout(_createPreviewTimer);
+      _createPreviewTimer = setTimeout(updateCreatePreview, 30);
+    }
+
+    function formatCreateWhenShort(dateIso, hhmm) {
+      const today = getTodayStr();
+      const tm = new Date(); tm.setDate(tm.getDate() + 1);
+      const tomorrow = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, "0")}-${String(tm.getDate()).padStart(2, "0")}`;
+      const parts = String(dateIso || "").split("-");
+      const dayLbl = dateIso === today ? "오늘" : dateIso === tomorrow ? "내일" : (parts.length === 3 ? `${parseInt(parts[1], 10)}/${parseInt(parts[2], 10)}` : "");
+      return `${dayLbl} ${hhmm || ""}`.trim();
+    }
+
+    function updateCreatePreview() {
+      const titleEl = document.getElementById("c_title");
+      const cntEl = document.getElementById("c_title_count");
+      if (titleEl && cntEl) cntEl.textContent = String(titleEl.value.length);
+      const v = (id) => { const el = document.getElementById(id); return el ? el.value : ""; };
+      const whenTxt = formatCreateWhenShort(v("c_date"), v("c_time"));
+      const sum = document.getElementById("c_when_summary");
+      if (sum) sum.innerHTML = `<span>선택한 시간</span><b>${escHtml(formatCreateDateLabel(v("c_date")))} · ${escHtml(formatCreateTimeLabel(v("c_time")))}</b>`;
+      const card = document.getElementById("cw-preview-card");
+      if (!card) return;
+      const me = (DB && DB.users && DB.users[state.user_id]) || { nickname: "학우", avatar: "🦦" };
+      const cat = String(v("c_cat") || "번개").replace(/^[^\w가-힣]+/, "").trim() || "번개";
+      const title = (v("c_title") || "").trim();
+      const loc = String(v("c_loc") || "").trim();
+      const style = String(v("c_style") || "").trim();
+      const max = parseInt(v("c_max"), 10) || 3;
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span class="cw-pv-cat">${escHtml(cat)}</span>
+          <span class="cw-pv-cnt">1/${max}명</span>
+        </div>
+        <div class="cw-pv-title ${title ? '' : 'is-empty'}">${escHtml(title || "제목을 적으면 여기에 보여요")}</div>
+        <div class="v2-tag-group" style="margin-top:8px;">
+          <span class="v2-tag">⏰ ${escHtml(whenTxt || "시간 미정")}</span>
+          ${loc ? `<span class="v2-tag">📍 ${escHtml(loc.replace(/^\d+호관\s*/, ""))}</span>` : ""}
+          ${style ? `<span class="v2-tag">${escHtml(style)}</span>` : ""}
+        </div>
+        <div class="cw-pv-foot">
+          <span style="font-size:15px;">${escHtml(me.avatar || "🦦")}</span>
+          <span style="font-size:12px; font-weight:700; color:#4E5968;">나 (${escHtml(me.nickname || "학우")})</span>
+          ${renderSeedTempBadge(resolveUserTempForTier(state.user_id))}
         </div>
       `;
     }
@@ -6752,7 +6962,139 @@
       `;
     }
 
+    // ===== Figma PC 2 · 목록은 그대로 두고 오른쪽 패널에서 상세 보기 (1280px 이상 홈) =====
+    function canUsePcDetailPanel() {
+      try {
+        return window.matchMedia("(min-width: 1280px)").matches && state.nav_tab === "홈" && !state.active_modal;
+      } catch (e) { return false; }
+    }
+
+    function openPcDetailPanel(postId) {
+      state.pc_detail_post_id = Number(postId);
+      render();
+    }
+
+    function closePcDetailPanel() {
+      if (state.pc_detail_post_id == null) return;
+      state.pc_detail_post_id = null;
+      render();
+    }
+
+    function openFullDetailFromPanel(postId) {
+      state.pc_detail_post_id = null;
+      state.selected_post_id = Number(postId);
+      state.active_modal = "detail";
+      render();
+    }
+
+    function movePcDetailSelection(dir) {
+      const ids = [...document.querySelectorAll(".v2-meetup-card[data-post-id]")].map(el => Number(el.getAttribute("data-post-id")));
+      if (!ids.length) return;
+      const cur = ids.indexOf(Number(state.pc_detail_post_id));
+      const next = ids[Math.min(ids.length - 1, Math.max(0, (cur < 0 ? 0 : cur + dir)))];
+      if (next != null && next !== state.pc_detail_post_id) {
+        state.pc_detail_post_id = next;
+        render();
+        const el = document.querySelector(`.v2-meetup-card[data-post-id="${next}"]`);
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    function formatPostWhenLabel(post) {
+      const today = getTodayStr();
+      const tm = new Date(); tm.setDate(tm.getDate() + 1);
+      const tomorrow = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, "0")}-${String(tm.getDate()).padStart(2, "0")}`;
+      const d = post.meet_date === today ? "오늘" : post.meet_date === tomorrow ? "내일" : (() => {
+        const p = String(post.meet_date || "").split("-");
+        return p.length === 3 ? `${parseInt(p[1], 10)}월 ${parseInt(p[2], 10)}일` : "";
+      })();
+      return `${d} ${post.meet_time || ""}`.trim();
+    }
+
+    function renderPcDetailPanel(post) {
+      const author = DB.users[post.author_id] || { avatar: "🐶", manner_temp: 36.5 };
+      const apps = (DB.applications || []).filter(a => Number(a.post_id) === Number(post.id));
+      const approved = apps.filter(a => a.status === "승인됨");
+      const acceptedCnt = approved.length + 1;
+      const maxP = Math.max(2, Number(post.max_participants || 2));
+      const remain = Math.max(0, maxP - acceptedCnt);
+      const isAuthor = String(post.author_id) === String(state.user_id);
+      const myApp = apps.find(a => String(a.applicant_id) === String(state.user_id));
+      const isFull = acceptedCnt >= maxP || post.status !== "모집중";
+      const authorTemp = resolveUserTempForTier(post.author_id);
+      const authorTier = getTierByTemp(authorTemp);
+      const cleanCat = String(post.category || "번개").replace(/^[^\w가-힣]+/, "").trim() || "번개";
+      const avatarOf = (uid) => String(((DB.users[uid] || {}).avatar) || "🙂").split(" ")[0];
+      const filled = [post.author_id, ...approved.map(a => a.applicant_id)].slice(0, 6);
+      const emptyCnt = Math.min(6 - filled.length, remain);
+      const avatarsHtml = filled.map(uid => `<span class="pcd-av">${escHtml(avatarOf(uid))}</span>`).join("")
+        + Array.from({ length: Math.max(0, emptyCnt) }, () => `<span class="pcd-av is-empty">+</span>`).join("");
+
+      let ctaHtml;
+      if (isAuthor) {
+        const waitCnt = apps.filter(a => a.status === "대기중").length;
+        ctaHtml = `<button type="button" class="pcd-cta" onclick="openFullDetailFromPanel(${post.id})">${waitCnt > 0 ? `신청 ${waitCnt}건 관리하기` : "내 번개 관리하기"}</button>`;
+      } else if (myApp && myApp.status === "승인됨") {
+        ctaHtml = `<button type="button" class="pcd-cta" onclick="state.pc_detail_post_id=null; state.nav_tab='채팅'; openChatRoom(${post.id});">대화방 열기</button>`;
+      } else if (myApp && myApp.status === "대기중") {
+        ctaHtml = `<button type="button" class="pcd-cta" disabled>수락 대기 중</button>`;
+      } else if (isFull) {
+        ctaHtml = `<button type="button" class="pcd-cta" disabled>마감된 번개예요</button>`;
+      } else {
+        ctaHtml = `<button type="button" class="pcd-cta" onclick="openApplySheet(${post.id})">신청하기</button>`;
+      }
+
+      return `
+        <aside class="pc-right pc-detail-panel" aria-label="번개 상세">
+          <div class="pcd-inner">
+            <div class="pcd-head">
+              <span class="pcd-head-title">번개 상세</span>
+              <span class="pcd-head-right"><kbd class="pc-kbd">Esc</kbd><span>닫기</span>
+                <button type="button" class="pcd-close" aria-label="상세 닫기" onclick="closePcDetailPanel()">✕</button>
+              </span>
+            </div>
+            <div class="pcd-body">
+              <div class="pcd-badges">
+                <span class="pcd-cat">${escHtml(cleanCat)}</span>
+                ${isFull ? `<span class="pcd-status is-closed">마감</span>` : `<span class="pcd-status">● 모집 중</span>`}
+                <span class="pcd-count">${acceptedCnt}/${maxP}명</span>
+              </div>
+              <h2 class="pcd-title">${escHtml(post.title)}</h2>
+              <div class="pcd-rows">
+                <div class="pcd-row"><span>언제</span><b>${escHtml(formatPostWhenLabel(post))}</b></div>
+                <div class="pcd-row"><span>어디서</span><b>${escHtml(post.location || "")}</b></div>
+                <div class="pcd-row"><span>누구랑</span><div><b>${acceptedCnt}명 참여 중 · ${remain > 0 ? `${remain}자리 남음` : "자리 없음"}</b><div class="pcd-avs">${avatarsHtml}</div></div></div>
+                ${post.meeting_style ? `<div class="pcd-row"><span>분위기</span><b>${escHtml(post.meeting_style)}</b></div>` : ""}
+              </div>
+              <div class="pcd-host">
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span class="pcd-host-av">${escHtml(String(author.avatar || "🐶").split(" ")[0])}</span>
+                  <div style="min-width:0;">
+                    <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                      <b style="font-size:15px; color:#191F28;">${authorTier.tier === 5 ? "👑 " : ""}${escHtml(authorTier.name)}</b>
+                      ${renderSeedTempBadge(authorTemp)}
+                      ${typeof renderVerifiedBadgePills === "function" ? renderVerifiedBadgePills(post.author_id, 1) : ""}
+                    </div>
+                    <div style="font-size:12px; color:#6B7684; margin-top:2px;">방장 · 블라인드 프로필</div>
+                  </div>
+                </div>
+                <div style="margin-top:12px;">${renderTempGauge(authorTemp)}</div>
+              </div>
+              <div class="pcd-safe">🎭 수락되기 전까지 이름·학과·연락처는 서로 보이지 않아요. 대화는 앱 안에서만 해요.</div>
+              <button type="button" class="pcd-more" onclick="openFullDetailFromPanel(${post.id})">지도와 전체 상세 보기 ›</button>
+            </div>
+            <div class="pcd-foot">
+              <button type="button" class="pcd-share" onclick="copyMeetupShareLink(${post.id})">공유</button>
+              ${ctaHtml}
+            </div>
+          </div>
+        </aside>
+      `;
+    }
+
     function openDetailModal(postId) {
+      if (canUsePcDetailPanel()) return openPcDetailPanel(postId);
+      state.pc_detail_post_id = null;
       state.selected_post_id = postId;
       state.active_modal = "detail";
       render();
@@ -9268,7 +9610,50 @@
               </div>
             `}
           </div>
+          ${activeRoom ? renderChatInfoPaneHtml(activeRoom) : ""}
         </div>
+      `;
+    }
+
+    // ===== Figma PC 4 · 대화 3단: 오른쪽 정보 패널 (1280px 이상) =====
+    function renderChatInfoPaneHtml(room) {
+      const post = room.post;
+      const myId = String(state.user_id);
+      const approvedIds = (DB.applications || [])
+        .filter(a => Number(a.post_id) === Number(post.id) && a.status === "승인됨")
+        .map(a => String(a.applicant_id));
+      const memberIds = [String(post.author_id), ...approvedIds.filter(id => id !== String(post.author_id))];
+      const arrived = Boolean(state[`chat_arrived_${post.id}`]);
+      const partnerId = room.partnerId && String(room.partnerId) !== myId ? String(room.partnerId) : null;
+      const membersHtml = memberIds.map(uid => {
+        const u = DB.users[uid] || { avatar: "🙂" };
+        const isMe = uid === myId;
+        const name = isMe ? "나" : getRoomBlindAlias(post.id, uid);
+        return `
+          <div class="tci-member">
+            <span class="tci-av">${escHtml(String(u.avatar || "🙂").split(" ")[0])}</span>
+            <b>${escHtml(name)}</b>
+            ${renderSeedTempBadge(resolveUserTempForTier(uid))}
+            ${uid === String(post.author_id) ? '<span class="tci-host">방장</span>' : ''}
+          </div>
+        `;
+      }).join("");
+      return `
+        <aside class="tk-chat-info-pane" aria-label="대화방 정보">
+          <div class="tci-section-title">참여자 ${memberIds.length}명</div>
+          <div class="tci-members">${membersHtml}</div>
+          <div class="tci-safe">🛡️ 연락처는 앱 안에서만 오가요. 불편하면 언제든 신고하거나 나갈 수 있어요.</div>
+          <div class="tci-place">
+            <div class="tci-place-title">📍 만나는 곳</div>
+            <div class="tci-place-sub">${escHtml(post.location || "")} · ${escHtml(formatPostWhenLabel(post))}</div>
+            <button type="button" class="tci-arrive ${arrived ? 'is-done' : ''}" onclick="markChatArrival(${post.id})">${arrived ? "도착 체크 완료 ✓" : "도착했어요"}</button>
+          </div>
+          <button type="button" class="tci-link" onclick="openDetailModal(${post.id})">번개 상세 보기 ›</button>
+          <div class="tci-bottom">
+            ${partnerId ? `<button type="button" class="tci-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}')">신고하기</button>` : ""}
+            <button type="button" class="tci-btn is-danger" onclick="leaveChatRoom(${post.id})">대화방 나가기</button>
+          </div>
+        </aside>
       `;
     }
 
@@ -10341,12 +10726,13 @@
         ? `${myTier.nextTierName}까지 ${myTier.remainTemp}°C`
         : "최고 등급 달성 👑";
 
+      const upcomingApplied = myAppliedList.filter(x => !isPostExpired(x.post) && x.post.status === "모집중");
       return `
-        <div style="max-width:720px;">
-          <h1 class="tk-page-title" style="margin-bottom:14px;">내 정보</h1>
+        <div class="pf-dash">
+          <h1 class="tk-page-title pf-title" style="margin-bottom:14px;">내 정보</h1>
 
           <!-- 상단 화이트 매너온도 히어로 카드 (Figma M20 / P08 v2) -->
-          <div style="background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-card); padding:20px; margin-bottom:12px;">
+          <div class="pf-hero" style="background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-card); padding:20px; margin-bottom:12px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
               <div style="display:flex; align-items:center; gap:12px; min-width:0;">
                 <span style="width:52px; height:52px; border-radius:var(--radius-chip); background:#EEF8F3; font-size:var(--fs-2xl); line-height:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
@@ -10368,7 +10754,12 @@
               </div>
             </div>
 
-            <div style="height:8px; border-radius:4px; background:#E5E8EB; margin-top:14px; overflow:hidden;">
+            <!-- PC 5 · 매너온도 6단계 막대 (컴퓨터에서만) -->
+            <div class="pf-temp6" aria-label="매너온도 단계">
+              <div class="pf-temp6-bar">${["#3182F6", "#16A3A3", "#287D62", "#E0A000", "#F07B2E", "#F04452"].map(c => `<span style="background:${c};"></span>`).join("")}<i class="pf-temp6-pin" style="left:${Math.min(98, Math.max(2, Number(myTier.gaugePct) || 0))}%;"></i></div>
+              <div class="pf-temp6-lbl"><span>😐 차가워요</span><span>😊 따뜻해요</span><span>🔥 뜨거워요</span></div>
+            </div>
+            <div class="pf-temp-simple" style="height:8px; border-radius:4px; background:#E5E8EB; margin-top:14px; overflow:hidden;">
               <div style="width:${myTier.gaugePct}%; height:100%; background:#287D62; border-radius:4px; transition:width 0.5s ease;"></div>
             </div>
 
@@ -10404,6 +10795,7 @@
           </div>
 
           <!-- 인증 뱃지 4종 박스 (FLOW 7: 다음 획득 뱃지 강조) -->
+          <div class="pf-side">
           ${(() => {
             const nextBadge = (myStats.badgeCatalog || []).find(b => !b.earned);
             return `
@@ -10433,10 +10825,8 @@
             `;
           })()}
 
-          <!-- 활동 / 설정 2열 카드 (PC에서 좌우 2열, 모바일에서 상하) -->
-          <div class="pc-profile-2col">
-            <!-- 좌측: 활동 카드 -->
-            <div style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:16px 18px; margin-bottom:12px;">
+          <!-- 활동 카드 -->
+            <div class="pf-activity" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:16px 18px; margin-bottom:12px;">
               <div style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); margin-bottom:6px;">활동</div>
               <button type="button" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="toggleProfileSection('myapps')">
                 <span style="font-size:var(--fs-md); font-weight:700;">내가 신청한 번개</span>
@@ -10461,8 +10851,21 @@
               </button>
             </div>
 
-            <!-- 우측: 설정 카드 -->
-            <div style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:16px 18px; margin-bottom:12px;">
+          </div>
+
+          <!-- PC 5 · 내가 신청한 번개 카드 (컴퓨터에서만) -->
+          <section class="pf-applied">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin:6px 0 12px;">
+              <h2 style="margin:0; font-size:18px; font-weight:800; color:var(--text-primary);">내가 신청한 번개 <span style="color:#287D62;">${upcomingApplied.length}</span></h2>
+              <button type="button" class="pf-more-btn" onclick="toggleProfileSection('myapps')">전체 보기 ›</button>
+            </div>
+            ${upcomingApplied.length > 0
+              ? `<div class="pf-applied-grid">${upcomingApplied.slice(0, 4).map(x => renderMeetupCard(x.post)).join("")}</div>`
+              : `<div class="pf-applied-empty">아직 신청한 번개가 없어요. 홈에서 마음에 드는 번개에 신청해 보세요.</div>`}
+          </section>
+
+          <!-- 설정 카드 (PC에서는 오른쪽 고정) -->
+            <div class="pf-settings" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:16px 18px; margin-bottom:12px;">
               <div style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); margin-bottom:6px;">설정</div>
               <button type="button" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="toggleProfileSection('edit')">
                 <span style="font-size:var(--fs-md); font-weight:700;">프로필 정보 수정</span>
@@ -10498,7 +10901,6 @@
                 </div>
               </div>
             </div>
-          </div>
 
         </div>
       `;
@@ -11510,9 +11912,15 @@
         if (state.confirm_dialog && typeof closeConfirmDialog === "function") { closeConfirmDialog(); return; }
         if (state.profile_sec) { state.profile_sec = null; render(); return; }
         if (state.active_modal) { state.active_modal = null; render(); return; }
+        if (state.pc_detail_post_id != null) { closePcDetailPanel(); return; }
         return;
       }
       if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (state.pc_detail_post_id != null && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        movePcDetailSelection(e.key === "ArrowDown" ? 1 : -1);
+        return;
+      }
       if (e.key === "/") {
         e.preventDefault();
         focusHomeSearchBar();

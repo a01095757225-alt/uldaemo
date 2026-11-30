@@ -2691,11 +2691,13 @@ select:focus {
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    /* none으로 끝나야 안쪽 position:fixed 요소(하단 고정 버튼 등)가 화면 기준으로 고정됨 */
+    transform: none;
   }
 }
 .view-transition-in {
-  animation: screenSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* backwards: 끝난 뒤에는 transform을 남기지 않아 안쪽 position:fixed가 정상 동작 */
+  animation: screenSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* ② 하단 탭 & PC 사이드바 아이콘 바운스 */
@@ -5856,4 +5858,246 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 }
 .v2-stamp-pop {
   animation: v2StampPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* =====================================================
+   Figma FLOW 3 / PC 3 · 번개 만들기 3단계 + 실시간 미리보기
+   ===================================================== */
+.cw-root { max-width: 1080px; }
+.cw-root .cw-step { display: none; }
+.cw-root[data-step="1"] [data-step-panel="1"],
+.cw-root[data-step="2"] [data-step-panel="2"],
+.cw-root[data-step="3"] [data-step-panel="3"] { display: block; animation: cwFadeIn 180ms ease-out; }
+@keyframes cwFadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.cw-mobile-head { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: -4px 0 6px; }
+.cw-icon-btn { width: 44px; height: 44px; border: none; background: none; font-size: 22px; color: #191F28; cursor: pointer; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.cw-root[data-step="1"] .cw-head-icon[data-when="later"],
+.cw-root:not([data-step="1"]) .cw-head-icon[data-when="first"] { display: none; }
+.cw-mobile-title { font-size: 17px; font-weight: 800; color: #191F28; }
+.cw-mobile-count { width: 44px; text-align: right; font-size: 13px; font-weight: 700; color: #6B7684; }
+.cw-progress { display: flex; gap: 4px; margin-bottom: 18px; }
+.cw-progress-seg { flex: 1; height: 4px; border-radius: 999px; background: #E5E8EB; transition: background 200ms; }
+.cw-progress-seg.is-on { background: #287D62; }
+
+.cw-layout { display: block; }
+.cw-pc-head, .cw-step-nums, .cw-only-pc, .cw-preview { display: none; }
+.cw-card { background: transparent; }
+.cw-step-title { margin: 0 0 18px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; color: #191F28; line-height: 1.35; }
+.cw-step-sub { margin: -10px 0 18px; font-size: 13.5px; color: #6B7684; }
+.cw-label { display: flex; align-items: center; gap: 6px; margin: 18px 0 8px; font-size: 13px; font-weight: 700; color: #4E5968; }
+.cw-count { font-weight: 600; color: #8B95A1; }
+.cw-input { width: 100%; height: 48px; background: #FFFFFF; border: 1.5px solid #E5E8EB; border-radius: 14px; padding: 0 16px; font-size: 15px; font-weight: 600; margin-bottom: 0; box-sizing: border-box; }
+.cw-input:focus { outline: none; border-color: #287D62; box-shadow: 0 0 0 3px rgba(40,125,98,0.14); }
+.cw-input-lg { height: 52px; font-size: 16px; }
+.cw-chip-row { display: flex; gap: 6px; margin-top: 10px; }
+.cw-chip { min-height: 40px; border: none !important; background: #F2F4F3 !important; color: #4E5968 !important; font-weight: 700; }
+.cw-chip.active { background: #191F28 !important; color: #FFFFFF !important; }
+.cw-chip-strong { background: #191F28 !important; color: #FFFFFF !important; }
+.cw-blind-link { margin-top: 16px; border: none; background: none; padding: 4px 0; font-size: 12.5px; font-weight: 700; color: #287D62; cursor: pointer; }
+.cw-hint { margin: 8px 0 0; font-size: 12px; color: #6B7684; }
+.cw-summary { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: #EEF8F3; font-size: 13px; color: #4E5968; }
+.cw-summary b { color: #1E6B52; }
+
+/* 카테고리: 폰 3열 그리드(이모지 + 이름) */
+.cw-cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.cw-cat-btn.cat-btn { min-height: 76px; flex-direction: column; gap: 4px; padding: 10px 6px; border-radius: 16px; font-size: 13.5px; font-weight: 700; }
+.cw-cat-emoji { font-size: 22px; line-height: 1; }
+.cw-cat-btn.cat-btn.active { background: #EEF8F3; color: #1E6B52; border: 1.5px solid #287D62; box-shadow: none; }
+
+/* 인원 Quantity Picker */
+.cw-qty { display: flex; align-items: center; justify-content: space-between; padding: 6px; border: 1.5px solid #E5E8EB; border-radius: 16px; background: #FFFFFF; }
+.cw-qty-btn { width: 44px; height: 44px; border: none; border-radius: 12px; background: #F2F4F3; color: #4E5968; font-size: 22px; font-weight: 600; cursor: pointer; }
+.cw-qty-btn.is-plus { background: #EEF8F3; color: #287D62; }
+.cw-qty-val { font-size: 18px; font-weight: 800; color: #191F28; }
+
+.cw-style-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cw-style-chip.quick-chip { min-height: 42px; padding: 0 14px; border: 1.5px solid #E5E8EB; background: #FFFFFF; color: #4E5968; font-size: 13.5px; font-weight: 700; }
+.cw-style-chip.quick-chip.is-on { background: #191F28; border-color: #191F28; color: #FFFFFF; }
+.cw-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 18px; padding: 12px 14px; border-radius: 14px; background: #EEF8F3; border: 1px solid #C5E6D6; font-size: 13px; font-weight: 700; color: #1E6B52; cursor: pointer; }
+.cw-option.is-admin { background: #FFFDF5; border-color: #F59E0B; color: #7A4B00; }
+.cw-option-pill { font-size: 12px; font-weight: 800; color: #287D62; background: #FFFFFF; padding: 3px 9px; border-radius: 999px; }
+
+.cw-footer.create-sticky-submit { position: sticky; bottom: 0; z-index: 30; margin-top: 24px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--bg, #F7F9F8) 78%, rgba(247,249,248,0)); }
+.cw-remain { margin: 0 0 8px; text-align: center; font-size: 12px; color: #8B95A1; }
+.cw-footer-row { display: flex; align-items: center; gap: 10px; }
+.cw-btn-primary { flex: 1; min-height: 52px; border: none; border-radius: 16px; background: #287D62; color: #FFFFFF; font-size: 16px; font-weight: 800; cursor: pointer; transition: transform 120ms, background 160ms; }
+.cw-btn-primary:active { transform: scale(0.97); }
+.cw-btn-secondary { min-height: 48px; padding: 0 26px; border: none; border-radius: 14px; background: #F2F4F3; color: #4E5968; font-size: 15px; font-weight: 700; cursor: pointer; }
+.cw-footer-hint { flex: 1; text-align: center; font-size: 12.5px; color: #8B95A1; }
+
+/* 태블릿 이상: 카테고리는 알약 칩 한 줄, 숫자 단계 표시 */
+@media (min-width: 768px) {
+  .cw-mobile-head, .cw-progress, .cw-only-mobile { display: none; }
+  .cw-only-pc { display: inline; }
+  p.cw-only-pc { display: block; }
+  .cw-btn-secondary.cw-only-pc, .cw-footer-hint.cw-only-pc { display: inline-flex; align-items: center; justify-content: center; }
+  .cw-pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+  .cw-pc-title { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #191F28; }
+  .cw-pc-sub { margin: 4px 0 0; font-size: 13px; color: #6B7684; }
+  .cw-boost-pill { font-size: 12px; font-weight: 700; color: #287D62; background: #EEF8F3; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+  .cw-step-nums { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .cw-step-line { flex: 1; height: 1px; background: #E5E8EB; }
+  .cw-step-num { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px 0 6px; border: none; border-radius: 12px; background: transparent; color: #8B95A1; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .cw-step-num:disabled { cursor: default; }
+  .cw-step-dot { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #E5E8EB; color: #6B7684; font-size: 12.5px; font-weight: 800; }
+  .cw-step-num.is-current { background: #EEF8F3; color: #191F28; }
+  .cw-step-num.is-current .cw-step-dot, .cw-step-num.is-done .cw-step-dot { background: #287D62; color: #FFFFFF; }
+  .cw-step-num.is-done { color: #287D62; }
+  .cw-card { background: #FFFFFF; border: 1px solid #EDF0EE; border-radius: 20px; padding: 26px 28px 28px; }
+  .cw-step-title { font-size: 20px; margin-bottom: 14px; }
+  .cw-cat-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cw-cat-btn.cat-btn { min-height: 42px; flex-direction: row; padding: 0 16px; border-radius: 999px; font-size: 14px; }
+  .cw-cat-emoji { display: none; }
+  .cw-cat-btn.cat-btn.active { background: #191F28; color: #FFFFFF; border-color: #191F28; }
+  .cw-qty { max-width: 320px; }
+  .cw-footer.create-sticky-submit { margin-top: 18px; padding: 14px 0; border-top: 1px solid #EDF0EE; background: var(--bg, #F7F9F8); }
+  .cw-btn-primary { flex: 0 0 auto; min-width: 160px; padding: 0 28px; min-height: 48px; border-radius: 14px; }
+}
+
+/* 노트북 이상: 오른쪽 실시간 미리보기 */
+@media (min-width: 1024px) {
+  .cw-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+  .cw-preview { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 24px; padding-top: 110px; }
+  .cw-preview-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: #6B7684; }
+  .cw-live { color: #287D62; }
+  .cw-preview-card { background: #FFFFFF; border: 1px solid #EDF0EE; border-radius: 18px; padding: 16px 18px; box-shadow: 0 6px 18px rgba(17,24,39,0.05); }
+  .cw-pv-cat { font-size: 12px; font-weight: 800; color: #287D62; background: #EEF8F3; padding: 3px 9px; border-radius: 999px; }
+  .cw-pv-cnt { font-size: 12px; font-weight: 700; color: #6B7684; }
+  .cw-pv-title { font-size: 16px; font-weight: 800; color: #191F28; line-height: 1.4; word-break: keep-all; }
+  .cw-pv-title.is-empty { color: #B0B8C1; }
+  .cw-pv-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #F2F4F3; }
+  .cw-tip { background: #EEF8F3; border-radius: 18px; padding: 16px 18px; }
+  .cw-tip-title { font-size: 13.5px; font-weight: 800; color: #1E6B52; margin-bottom: 8px; }
+  .cw-tip ul { margin: 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .cw-tip li { font-size: 12.5px; color: #4E5968; line-height: 1.5; }
+  .cw-safety { background: #FFFFFF; border: 1px solid #EDF0EE; border-radius: 18px; padding: 14px 18px; }
+  .cw-safety-title { font-size: 12.5px; font-weight: 700; color: #6B7684; margin-bottom: 6px; }
+  .cw-safety-row { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid #F2F4F3; font-size: 13.5px; color: #191F28; }
+  .cw-safety-row b { color: #287D62; font-size: 12.5px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .cw-btn-primary:hover { background: #1F6A52; }
+  .cw-btn-secondary:hover { background: #E8EBEA; }
+  .cw-step-num:not(:disabled):hover { background: #F2F4F3; }
+}
+/* 번개 만들기: 공통 모바일 v3 강제 스타일보다 Figma FLOW 3 값을 우선 */
+.cw-root .input.cw-input { background: #FFFFFF !important; border: 1.5px solid #E5E8EB !important; border-radius: 14px !important; }
+.cw-root .input.cw-input:focus { border-color: #287D62 !important; box-shadow: 0 0 0 3px rgba(40,125,98,0.14) !important; }
+.cw-root .cw-cat-grid .cw-cat-btn.cat-btn { background: #FFFFFF !important; border: 1.5px solid #EDF0EE !important; border-radius: 16px !important; box-shadow: none !important; color: #4E5968 !important; transform: none !important; }
+.cw-root .cw-cat-grid .cw-cat-btn.cat-btn.active { background: #EEF8F3 !important; border-color: #287D62 !important; color: #1E6B52 !important; }
+@media (min-width: 768px) {
+  .cw-root .cw-cat-grid .cw-cat-btn.cat-btn { border-radius: 999px !important; background: #F2F4F3 !important; border-color: transparent !important; }
+  .cw-root .cw-cat-grid .cw-cat-btn.cat-btn.active { background: #191F28 !important; border-color: #191F28 !important; color: #FFFFFF !important; }
+}
+@media (max-width: 767px) {
+  .cw-root { padding-bottom: 132px; }
+  .cw-root .cw-footer.create-sticky-submit { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, #F7F9F8 82%, rgba(247,249,248,0)); z-index: 60; }
+}
+
+/* =====================================================
+   Figma PC 2 · 오른쪽 상세 패널 (1280px 이상 홈)
+   ===================================================== */
+@media (min-width: 1280px) {
+  .app-shell.wide .app-layout.has-detail-panel { grid-template-columns: 232px minmax(0, 1fr) 420px; }
+  .app-layout.has-detail-panel .tk-feed-grid { grid-template-columns: 1fr !important; }
+}
+.app-shell.wide .pc-right.pc-detail-panel { padding: 0; overflow: hidden; }
+.pc-detail-panel > .pcd-inner { display: flex; flex-direction: column; height: calc(100vh - 40px); background: #FFFFFF; border-radius: 20px !important; box-shadow: 0 4px 20px rgba(25,31,40,0.06); overflow: hidden; animation: pcdSlide 180ms cubic-bezier(0.16,1,0.3,1); }
+@keyframes pcdSlide { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+.pcd-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 10px; }
+.pcd-head-title { font-size: 13px; font-weight: 700; color: #6B7684; }
+.pcd-head-right { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #8B95A1; }
+.pcd-close { width: 36px; height: 36px; border: 1px solid #E5E8EB; border-radius: 50%; background: #FFFFFF; color: #4E5968; font-size: 14px; cursor: pointer; margin-left: 4px; }
+.pcd-body { flex: 1; overflow-y: auto; padding: 4px 20px 20px; }
+.pcd-badges { display: flex; align-items: center; gap: 8px; }
+.pcd-cat { font-size: 12px; font-weight: 800; color: #287D62; background: #EEF8F3; padding: 3px 9px; border-radius: 999px; }
+.pcd-status { font-size: 12px; font-weight: 700; color: #F04452; }
+.pcd-status.is-closed { color: #8B95A1; }
+.pcd-count { margin-left: auto; font-size: 12.5px; font-weight: 700; color: #6B7684; }
+.pcd-title { margin: 12px 0 14px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; color: #191F28; word-break: keep-all; }
+.pcd-rows { border-top: 1px solid #F2F4F3; }
+.pcd-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 12px 0; border-bottom: 1px solid #F2F4F3; font-size: 14px; }
+.pcd-row > span { color: #8B95A1; }
+.pcd-row b { color: #191F28; font-weight: 700; }
+.pcd-avs { display: flex; gap: 6px; margin-top: 8px; }
+.pcd-av { width: 32px; height: 32px; border-radius: 50%; background: #F2F4F3; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; }
+.pcd-av.is-empty { background: #FFFFFF; border: 1.5px dashed #D1D6DB; color: #B0B8C1; font-size: 14px; }
+.pcd-host { margin-top: 16px; padding: 14px 16px; border-radius: 16px; background: #F7F9F8; }
+.pcd-host-av { width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+.pcd-safe { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: #EEF8F3; font-size: 12.5px; line-height: 1.55; color: #1E6B52; }
+.pcd-more { margin-top: 10px; border: none; background: none; padding: 6px 0; font-size: 13px; font-weight: 700; color: #287D62; cursor: pointer; }
+.pcd-foot { display: flex; gap: 10px; padding: 14px 20px 18px; border-top: 1px solid #F2F4F3; background: #FFFFFF; }
+.pcd-share { min-width: 96px; min-height: 50px; border: none; border-radius: 14px; background: #F2F4F3; color: #4E5968; font-size: 15px; font-weight: 700; cursor: pointer; }
+.pcd-cta { flex: 1; min-height: 50px; border: none; border-radius: 14px; background: #287D62; color: #FFFFFF; font-size: 16px; font-weight: 800; cursor: pointer; transition: background 160ms, transform 120ms; }
+.pcd-cta:disabled { background: #E5E8EB; color: #8B95A1; cursor: default; }
+.pcd-cta:not(:disabled):active { transform: scale(0.97); }
+.v2-meetup-card.is-selected { border-color: #287D62 !important; box-shadow: 0 0 0 1.5px #287D62, 0 8px 24px rgba(40,125,98,0.14) !important; }
+@media (hover: hover) and (pointer: fine) {
+  .pcd-cta:not(:disabled):hover { background: #1F6A52; }
+  .pcd-share:hover, .pcd-close:hover { background: #E8EBEA; }
+}
+
+/* =====================================================
+   Figma PC 4 · 대화 3단 (목록 · 대화방 · 정보 패널)
+   ===================================================== */
+.tk-chat-info-pane { display: none; }
+@media (min-width: 1280px) {
+  .tk-chat-split .tk-chat-info-pane { display: flex; flex-direction: column; width: 300px; flex-shrink: 0; height: 100dvh; overflow-y: auto; padding: 24px 20px; border-left: 1px solid #E5E8EB; background: #FFFFFF; box-sizing: border-box; }
+  .tk-chat-split .tk-chat-list-pane { width: 320px; }
+  /* 정보 패널에 있는 기능은 헤더에서 숨겨 중복을 줄임 */
+  .tk-chat-split .chat-desktop-only-btn { display: none !important; }
+}
+.tci-section-title { font-size: 12.5px; font-weight: 700; color: #6B7684; margin-bottom: 10px; }
+.tci-members { display: flex; flex-direction: column; gap: 10px; }
+.tci-member { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.tci-member b { color: #191F28; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+.tci-av { width: 32px; height: 32px; border-radius: 50%; background: #F2F4F3; display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.tci-host { margin-left: auto; font-size: 11.5px; font-weight: 800; color: #287D62; }
+.tci-safe { margin-top: 18px; padding: 12px 14px; border-radius: 14px; background: #EEF8F3; font-size: 12.5px; line-height: 1.55; color: #1E6B52; }
+.tci-place { margin-top: 12px; padding: 14px; border-radius: 14px; background: #F7F9F8; }
+.tci-place-title { font-size: 14px; font-weight: 800; color: #191F28; }
+.tci-place-sub { margin-top: 4px; font-size: 12.5px; color: #6B7684; }
+.tci-arrive { width: 100%; min-height: 42px; margin-top: 12px; border: none; border-radius: 12px; background: #EEF8F3; color: #287D62; font-size: 14px; font-weight: 800; cursor: pointer; }
+.tci-arrive.is-done { background: #287D62; color: #FFFFFF; }
+.tci-link { align-self: flex-start; margin-top: 10px; border: none; background: none; padding: 6px 0; font-size: 13px; font-weight: 700; color: #287D62; cursor: pointer; }
+.tci-bottom { margin-top: auto; padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.tci-btn { min-height: 44px; border: none; border-radius: 12px; background: #F2F4F3; color: #4E5968; font-size: 14px; font-weight: 700; cursor: pointer; }
+.tci-btn.is-danger { background: #FFF5F5; color: #D93025; }
+@media (hover: hover) and (pointer: fine) {
+  .tci-btn:hover { background: #E8EBEA; }
+  .tci-btn.is-danger:hover { background: #FFE9E9; }
+  .tci-arrive:not(.is-done):hover { background: #DFF1E8; }
+}
+
+/* =====================================================
+   Figma PC 5 · 내 정보 대시보드 (폰은 기존 세로 배치 유지)
+   ===================================================== */
+.pf-dash { max-width: 720px; }
+.pf-temp6, .pf-applied { display: none; }
+.pf-more-btn { min-height: 36px; padding: 0 12px; border: 1px solid #E5E8EB; border-radius: 10px; background: #FFFFFF; color: #4E5968; font-size: 13px; font-weight: 700; cursor: pointer; }
+.pf-applied-empty { padding: 22px; border-radius: 18px; background: #FFFFFF; color: #6B7684; font-size: 13.5px; text-align: center; }
+@media (min-width: 768px) {
+  .pf-dash { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; grid-template-areas: "title title" "hero hero" "side settings" "applied applied"; align-items: start; }
+  .pf-title { grid-area: title; }
+  .pf-hero { grid-area: hero; }
+  .pf-side { grid-area: side; }
+  .pf-settings { grid-area: settings; }
+  .pf-applied { grid-area: applied; }
+}
+@media (min-width: 1024px) {
+  .pf-temp6 { display: block; margin-top: 16px; }
+  .pf-temp-simple { display: none; }
+  .pf-temp6-bar { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+  .pf-temp6-bar > span { height: 8px; border-radius: 999px; }
+  .pf-temp6-pin { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; border-radius: 4px; background: #191F28; box-shadow: 0 0 0 2px #FFFFFF; }
+  .pf-temp6-lbl { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: #6B7684; }
+  .pf-applied { display: block; margin-top: 8px; }
+  .pf-applied-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+}
+@media (min-width: 1280px) {
+  .pf-dash { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; column-gap: 16px; grid-template-areas: "title title ." "hero side settings" "applied applied settings"; }
+  .pf-hero { margin-bottom: 0 !important; height: 100%; box-sizing: border-box; }
+  .pf-side > button { margin-bottom: 12px !important; }
+  .pf-settings { position: sticky; top: 20px; }
 }
