@@ -10913,6 +10913,12 @@
                 <span style="font-size:var(--fs-md); font-weight:700;">관심 카테고리 · 알림</span>
                 <span class="tk-menu-arrow">›</span>
               </button>
+              ${isCurrentUserAdmin() ? `
+                <button type="button" id="btn-admin-test-chat" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="createAdminTestChatRoom()">
+                  <span style="font-size:var(--fs-md); font-weight:700; color:#287D62;">💬 채팅 테스트 방 만들기 (운영진)</span>
+                  <span class="tk-menu-arrow">›</span>
+                </button>
+              ` : ""}
               ${!isCurrentUserAdmin() ? `
                 <button type="button" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="toggleProfileSection('pw')">
                   <span style="font-size:var(--fs-md); font-weight:700;">비밀번호 변경</span>
@@ -10942,6 +10948,19 @@
 
         </div>
       `;
+    }
+
+    async function createAdminTestChatRoom() {
+      const res = await callApiAction("admin_action", { sub_action: "create_test_chat_room" });
+      if (!res || !res.ok) {
+        return showToast((res && res.message) || "테스트 채팅방 생성에 실패했어요.");
+      }
+      showToast("💬 채팅 테스트 방을 만들었어요!");
+      if (res.post_id) {
+        state.active_chat_post_id = Number(res.post_id);
+        state.chat_list_mode = false;
+      }
+      switchTab("채팅");
     }
 
     function wrapProfileSectionSheet(title, innerHtml, badgeHtml = "") {
