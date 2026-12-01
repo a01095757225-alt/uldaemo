@@ -9663,7 +9663,7 @@
         .filter(a => Number(a.post_id) === Number(post.id) && a.status === "승인됨")
         .map(a => String(a.applicant_id));
       const memberIds = [String(post.author_id), ...approvedIds.filter(id => id !== String(post.author_id))];
-      const arrived = Boolean(state[`chat_arrived_${post.id}`]);
+      const arrived = hasUserSentArrivalMsg(post.id);
       const partnerId = room.partnerId && String(room.partnerId) !== myId ? String(room.partnerId) : null;
       const membersHtml = memberIds.map(uid => {
         const u = DB.users[uid] || { avatar: "🙂" };
@@ -9685,7 +9685,7 @@
           <div class="tci-place" style="margin-top:16px;">
             <div class="tci-place-title">📍 만나는 곳</div>
             <div class="tci-place-sub">${escHtml(post.location || "")} · ${escHtml(formatPostWhenLabel(post))}</div>
-            <button type="button" class="tci-arrive ${arrived ? 'is-done' : ''}" onclick="markChatArrival(${post.id})">${arrived ? "도착했어요 ✓" : "도착했어요"}</button>
+            ${arrived ? '' : `<button type="button" class="tci-arrive" onclick="markChatArrival(${post.id})">도착했어요</button>`}
           </div>
           <button type="button" class="tci-link" onclick="openDetailModal(${post.id})">번개 상세 보기 ›</button>
           <div class="tci-bottom" style="flex-direction:row; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid #F2F4F3; padding-top:14px;">
@@ -9787,9 +9787,9 @@
               <span style="font-size:13px; flex-shrink:0;">📍</span>
               <span style="font-size:13px; font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.location)} · ${escHtml(post.meet_time || '오늘')}</span>
             </div>
-            <button type="button" class="v2-arrival-btn ${state[`chat_arrived_${post.id}`] ? 'arrived' : ''}" onclick="markChatArrival(${post.id})">
-              ${state[`chat_arrived_${post.id}`] ? '도착했어요 ✓' : '도착했어요'}
-            </button>
+            ${hasUserSentArrivalMsg(post.id) ? '' : `
+              <button type="button" class="v2-arrival-btn" onclick="markChatArrival(${post.id})">도착했어요</button>
+            `}
           </div>
 
           <!-- 메시지 목록 + 스크롤 업 시 '새 메시지 도착 ↓' 플로팅 칩 -->
@@ -9873,14 +9873,19 @@
       if (!updateChatBoxDOM(postId, false)) render();
     }
 
+    function hasUserSentArrivalMsg(postId) {
+      const pid = Number(postId);
+      const myId = String(state.user_id || "");
+      if (state[`chat_arrived_${pid}`]) return true;
+      return (DB.messages || []).some(m => Number(m.post_id) === pid && String(m.sender_id) === myId && !m.deleted_all && String(m.text || "").includes("도착했어요"));
+    }
+
     function markChatArrival(postId) {
       const pid = Number(postId);
-      const already = Boolean(state[`chat_arrived_${pid}`]);
+      const already = hasUserSentArrivalMsg(pid);
       state[`chat_arrived_${pid}`] = true;
       if (!already) {
         sendQuickChatPhrase(pid, "도착했어요! 지금 도착해서 기다리고 있어요 🙌");
-      } else {
-        showToast("이미 도착 체크인을 완료했어요.");
       }
       render();
     }
