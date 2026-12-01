@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv14" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261201chatclean" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -9682,16 +9682,15 @@
         <aside class="tk-chat-info-pane" aria-label="대화방 정보">
           <div class="tci-section-title">참여자 ${memberIds.length}명</div>
           <div class="tci-members">${membersHtml}</div>
-          <div class="tci-safe">🛡️ 연락처는 앱 안에서만 오가요. 불편하면 언제든 신고하거나 나갈 수 있어요.</div>
-          <div class="tci-place">
+          <div class="tci-place" style="margin-top:16px;">
             <div class="tci-place-title">📍 만나는 곳</div>
             <div class="tci-place-sub">${escHtml(post.location || "")} · ${escHtml(formatPostWhenLabel(post))}</div>
-            <button type="button" class="tci-arrive ${arrived ? 'is-done' : ''}" onclick="markChatArrival(${post.id})">${arrived ? "도착 체크 완료 ✓" : "도착했어요"}</button>
+            <button type="button" class="tci-arrive ${arrived ? 'is-done' : ''}" onclick="markChatArrival(${post.id})">${arrived ? "도착했어요 ✓" : "도착했어요"}</button>
           </div>
           <button type="button" class="tci-link" onclick="openDetailModal(${post.id})">번개 상세 보기 ›</button>
-          <div class="tci-bottom">
-            ${partnerId ? `<button type="button" class="tci-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}')">신고하기</button>` : ""}
-            <button type="button" class="tci-btn is-danger" onclick="leaveChatRoom(${post.id})">대화방 나가기</button>
+          <div class="tci-bottom" style="flex-direction:row; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid #F2F4F3; padding-top:14px;">
+            ${partnerId ? `<button type="button" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}')" style="border:none; background:transparent; color:#8B95A1; font-size:13px; font-weight:600; padding:6px 4px; cursor:pointer;">신고하기</button>` : "<span></span>"}
+            <button type="button" onclick="leaveChatRoom(${post.id})" style="border:none; background:transparent; color:#D93025; font-size:13px; font-weight:700; padding:6px 4px; cursor:pointer;">대화방 나가기</button>
           </div>
         </aside>
       `;
@@ -9782,24 +9781,15 @@
             </div>
           ` : ""}
 
-          <!-- FLOW 5: 상단 고정 약속 + 도착 체크인 카드 -->
-          <div class="v2-chat-arrival-card">
-            <div style="min-width:0; flex:1;">
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-size:var(--fs-md); flex-shrink:0;">📍</span>
-                <span style="font-size:var(--fs-sm); font-weight:800; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.location)} · ${escHtml(post.meet_time || '오늘')}</span>
-                ${getPostTimeChip(post)}
-              </div>
-              <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                ${state[`chat_arrived_${post.id}`] ? '내 도착을 알렸어요 · 약속 장소에서 기다리는 중' : `참여 ${totalMembers}명 · 도착하면 체크인해 주세요`}
-              </div>
+          <!-- 모바일·태블릿 전용 상단 슬림 도착 체크인 바 (1280px+에서는 우측 정보 패널에 통합) -->
+          <div class="v2-chat-arrival-card" style="padding:8px 14px; margin:8px 14px 4px;">
+            <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+              <span style="font-size:13px; flex-shrink:0;">📍</span>
+              <span style="font-size:13px; font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.location)} · ${escHtml(post.meet_time || '오늘')}</span>
             </div>
-            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-              <button type="button" onclick="openDetailModal(${post.id})" style="height:32px; padding:0 10px; border-radius:10px; border:1px solid #E5E8EB; background:#FFFFFF; color:var(--text-primary); font-size:var(--fs-xs); font-weight:700; cursor:pointer;">지도</button>
-              <button type="button" class="v2-arrival-btn ${state[`chat_arrived_${post.id}`] ? 'arrived' : ''}" onclick="markChatArrival(${post.id})">
-                ${state[`chat_arrived_${post.id}`] ? '도착했어요 ✓' : '도착했어요'}
-              </button>
-            </div>
+            <button type="button" class="v2-arrival-btn ${state[`chat_arrived_${post.id}`] ? 'arrived' : ''}" onclick="markChatArrival(${post.id})">
+              ${state[`chat_arrived_${post.id}`] ? '도착했어요 ✓' : '도착했어요'}
+            </button>
           </div>
 
           <!-- 메시지 목록 + 스크롤 업 시 '새 메시지 도착 ↓' 플로팅 칩 -->
@@ -9817,15 +9807,20 @@
             <div id="ai_drawer_slot_${post.id}">${renderAiDrawerInnerHtml(post)}</div>
             <div id="chat_compose_banner_${post.id}">${renderChatComposeBannerHtml(post.id)}</div>
 
-            <div class="fade-scroll-wrap" style="margin-bottom:8px;">
-              <div class="chat-quick-bar" style="display:flex; gap:6px; overflow-x:auto; white-space:nowrap; -webkit-overflow-scrolling:touch; padding:2px 24px 4px 2px;">
-                ${getQuickChatPhrasesForCurrentUser().map(phrase => `
-                  <button type="button" class="cat-btn" style="min-height:44px; font-size:var(--fs-xs); padding:0 12px; flex-shrink:0; white-space:nowrap;" onmousedown="event.preventDefault()" onclick="sendQuickChatPhrase(${post.id}, '${escHtml(phrase)}')">${escHtml(phrase)}</button>
-                `).join("")}
+            ${state[`chat_quick_open_${post.id}`] ? `
+              <div class="fade-scroll-wrap" style="margin-bottom:8px;">
+                <div class="chat-quick-bar" style="display:flex; gap:6px; overflow-x:auto; white-space:nowrap; -webkit-overflow-scrolling:touch; padding:2px 24px 4px 2px;">
+                  ${getQuickChatPhrasesForCurrentUser().map(phrase => `
+                    <button type="button" class="cat-btn" style="min-height:36px; font-size:var(--fs-xs); padding:0 12px; flex-shrink:0; white-space:nowrap;" onmousedown="event.preventDefault()" onclick="state['chat_quick_open_${post.id}']=false; sendQuickChatPhrase(${post.id}, '${escHtml(phrase)}')">${escHtml(phrase)}</button>
+                  `).join("")}
+                </div>
               </div>
-            </div>
+            ` : ""}
 
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" onclick="state['chat_quick_open_${post.id}']=!state['chat_quick_open_${post.id}']; render();" title="빠른 답장 열기/접기" aria-label="빠른 답장" style="height:40px; padding:0 10px; border-radius:var(--radius-card); border:1px solid ${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#E5E8EB'}; background:${state[`chat_quick_open_${post.id}`] ? '#EEF8F3' : '#FFFFFF'}; color:${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#4E5968'}; font-size:var(--fs-xs); font-weight:700; display:inline-flex; align-items:center; gap:3px; cursor:pointer; flex-shrink:0;">
+                <span>⚡</span>
+              </button>
               <button type="button" onclick="toggleAiDrawer(${post.id})" title="AI 대화 소재 추천 열기/접기" style="height:40px; padding:0 11px; border-radius:var(--radius-card); border:1.5px solid #C5E6D6; background:#EEF8F3; color:#287D62; font-size:var(--fs-xs); font-weight:800; display:inline-flex; align-items:center; gap:4px; cursor:pointer; flex-shrink:0;">
                 <span>✨</span><span>AI</span>
               </button>
@@ -10119,15 +10114,7 @@
           : formatMsgTime(m.id);
       };
 
-      const dateHeaderHtml = `
-        <div style="text-align:center; margin:4px 0 12px;">
-          <span style="display:inline-flex; align-items:center; gap:5px; background:#EDF1EF; border-radius:var(--radius-chip); padding:5px 13px; font-size:var(--fs-xs); font-weight:700; color:#4E5968;">
-            <span>🔒</span><span>방장 수락 완료 · 연락처는 공개되지 않아요</span>
-          </span>
-        </div>
-      `;
-
-      return dateHeaderHtml + msgs.map((m, idx) => {
+      return msgs.map((m, idx) => {
         if (m.sender_id === "AI_BOT") {
           const cleanAiText = String(m.text || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
           const aiSuggestions = Array.isArray(m.suggestions) ? m.suggestions : [];

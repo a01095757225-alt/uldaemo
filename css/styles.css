@@ -5991,8 +5991,10 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 @media (min-width: 1280px) {
   .tk-chat-split .tk-chat-info-pane { display: flex; flex-direction: column; width: 300px; flex-shrink: 0; height: 100dvh; overflow-y: auto; padding: 24px 20px; border-left: 1px solid #E5E8EB; background: #FFFFFF; box-sizing: border-box; }
   .tk-chat-split .tk-chat-list-pane { width: 320px; }
-  /* 정보 패널에 있는 기능은 헤더에서 숨겨 중복을 줄임 */
-  .tk-chat-split .chat-desktop-only-btn { display: none !important; }
+  /* 정보 패널에 있는 기능은 헤더·상단 카드에서 숨겨 중복을 완전히 제거 */
+  .tk-chat-split .chat-desktop-only-btn,
+  .tk-chat-split .chat-more-wrap,
+  .tk-chat-split .v2-chat-arrival-card { display: none !important; }
 }
 .tci-section-title { font-size: 12.5px; font-weight: 700; color: #6B7684; margin-bottom: 10px; }
 .tci-members { display: flex; flex-direction: column; gap: 10px; }
