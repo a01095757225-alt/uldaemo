@@ -299,6 +299,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
     # 3. 번개: 공개 필드만 반환 + 작성자 ID 별칭화 + 수락 인원수(accepted_count) 포함
     safe_posts = []
     for p in raw_posts:
+        if (p.get("is_test_room") or str(p.get("title") or "") == "채팅 테스트용 번개 방 ⚡") and str(p.get("author_id") or "") != vid:
+            continue
         pid = p.get("id")
         ipid = int(pid) if pid is not None else 0
         safe_posts.append({
@@ -2693,6 +2695,11 @@ class handler(BaseHTTPRequestHandler):
                         "created_at": now_ms,
                         "updated_at": now_ms,
                     }
+                for old_p in db_obj.get("posts") or []:
+                    if isinstance(old_p, dict) and (old_p.get("is_test_room") or str(old_p.get("title") or "") == "채팅 테스트용 번개 방 ⚡"):
+                        old_p["status"] = "마감됨"
+                        old_p["max_participants"] = 2
+                        old_p["is_test_room"] = True
                 test_post = {
                     "id": now_ms,
                     "author_id": actor_id,
@@ -2701,12 +2708,13 @@ class handler(BaseHTTPRequestHandler):
                     "meet_date": meet_dt.strftime("%Y-%m-%d"),
                     "meet_time": meet_dt.strftime("%H:%M"),
                     "location": "제2학생회관(22호관)",
-                    "max_participants": 4,
+                    "max_participants": 2,
                     "meeting_style": "가볍게 소통해요",
                     "is_official": False,
                     "is_boosted": False,
                     "boosted_at": None,
-                    "status": "모집중",
+                    "is_test_room": True,
+                    "status": "마감됨",
                     "created_at": now_ms,
                     "updated_at": now_ms,
                 }
