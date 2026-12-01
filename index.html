@@ -3682,6 +3682,26 @@
       el.focus();
     }
 
+    // 비밀번호 정책: 8자 이상 + 영문 + 숫자 + 특수문자 (서버는 해시만 받으므로 클라이언트에서 검사)
+    const PW_POLICY_MSG = "비밀번호는 8자 이상, 영문+숫자+특수문자를 모두 포함해야 해요.";
+    function isPwPolicyOk(pw) {
+      const v = String(pw || "");
+      return v.length >= 8 && /[A-Za-z]/.test(v) && /\d/.test(v) && /[^A-Za-z0-9]/.test(v);
+    }
+    async function checkSidAlreadyRegistered(sid) {
+      try {
+        const res = await fetch("/api/index", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "check_sid", student_id: sid })
+        });
+        const data = await res.json();
+        return Boolean(data && data.ok && data.exists);
+      } catch (e) {
+        return false; // 네트워크 오류 시에는 통과시키고, 최종 가입 단계의 서버 검사에 맡긴다
+      }
+    }
+
     function updateSignupPwRulesDom(val) {
       const v = String(val || "");
       const okLen = v.length >= 8;
@@ -3699,7 +3719,7 @@
       setRule("pw_rule_spec", okSpec);
     }
 
-    function goSignupStep(targetStep) {
+    async function goSignupStep(targetStep) {
       captureSignupFormDraft();
       const curStep = Number(state.signup_step || 1);
       if (targetStep > curStep) {
@@ -3711,8 +3731,12 @@
           state.signup_pw_confirm = pwConfirm;
           if (!sid) return showToast("학번을 입력해주세요.");
           if (DEMO_USER_IDS.includes(sid)) return showToast("사용할 수 없는 학번입니다.");
-          if (!pw || pw.length < 4) return showToast("비밀번호를 4자리 이상 입력해주세요.");
+          if (!pw) return showToast("비밀번호를 입력해주세요.");
+          if (!isPwPolicyOk(pw)) return showToast(PW_POLICY_MSG);
           if (pw !== pwConfirm) return showToast("비밀번호 확인이 일치하지 않아요.");
+          if (await checkSidAlreadyRegistered(sid)) {
+            return showToast("이미 가입된 학번이에요. 로그인하거나 비밀번호 재설정을 이용해주세요.");
+          }
         } else if (curStep === 2) {
           const nick = (state.signup_nick || "").trim();
           if (!nick || nick.length < 2) return showToast("닉네임을 2자 이상 입력해주세요.");
@@ -3799,7 +3823,7 @@
                 <div class="auth-v3-field">
                   <label class="auth-v3-label" for="reset_new_pw">새 비밀번호</label>
                   <div class="auth-v3-input-box">
-                    <input id="reset_new_pw" type="password" placeholder="4자리 이상 새 비밀번호" autocomplete="new-password" />
+                    <input id="reset_new_pw" type="password" placeholder="새 비밀번호 (8자 이상, 영문+숫자+특수문자)" autocomplete="new-password" />
                     <button type="button" class="auth-v3-eye-btn" aria-label="비밀번호 표시 전환" onclick="toggleAuthPwVis('reset_new_pw')">${eyeSvg}</button>
                   </div>
                 </div>
@@ -3865,7 +3889,7 @@
                 <div class="auth-v3-field">
                   <label class="auth-v3-label" for="signup_pw">비밀번호</label>
                   <div class="auth-v3-input-box">
-                    <input id="signup_pw" type="password" value="${escHtml(pwVal)}" oninput="state.signup_pw=this.value; updateSignupPwRulesDom(this.value);" placeholder="비밀번호 입력 (4자리 이상)" autocomplete="new-password" />
+                    <input id="signup_pw" type="password" value="${escHtml(pwVal)}" oninput="state.signup_pw=this.value; updateSignupPwRulesDom(this.value);" placeholder="비밀번호 입력 (8자 이상, 영문+숫자+특수문자)" autocomplete="new-password" />
                     <button type="button" class="auth-v3-eye-btn" aria-label="비밀번호 표시 전환" onclick="toggleAuthPwVis('signup_pw')">${eyeSvg}</button>
                   </div>
                 </div>
@@ -4179,7 +4203,7 @@
 
       if (!sid) return showToast("학번 정보를 다시 확인해주세요.");
       if (!code || code.length !== 6) return showToast("6자리 인증번호를 입력해주세요.");
-      if (!newPw || newPw.length < 4) return showToast("새 비밀번호를 4자리 이상 입력해주세요.");
+      if (!isPwPolicyOk(newPw)) return showToast(PW_POLICY_MSG);
 
       const newPwHash = await hashUserPw(sid, newPw);
       try {
@@ -4405,7 +4429,7 @@
       const agreePrivacy = document.getElementById("signup_agree_privacy")?.checked || state.signup_agree_privacy;
 
       if (!sid) return showToast("학번(필수 항목)을 입력해주세요.");
-      if (!pw || pw.length < 4) return showToast("로그인 비밀번호를 4자리 이상 설정해주세요.");
+      if (!isPwPolicyOk(pw)) return showToast(PW_POLICY_MSG);
       if (!state.verified_email || !state.signup_otp_token || !state.verified_otp_code) {
         return showToast("먼저 Step 1 이메일 본인 인증을 완료해주세요.");
       }
@@ -11623,7 +11647,7 @@
     async function saveUserPasswordFromProfile(inputId = "edit_user_pw") {
       const inp = document.getElementById(inputId);
       const pw = inp ? inp.value.trim() : "";
-      if (!pw || pw.length < 4) return showToast("비밀번호를 4자리 이상 입력해주세요.");
+      if (!isPwPolicyOk(pw)) return showToast(PW_POLICY_MSG);
       const pwHash = await hashUserPw(state.user_id, pw);
       const res = await callApiAction("update_profile", { pw_hash: pwHash });
       if (!res.ok) return showToast(res.message || "비밀번호 저장에 실패했어요.");

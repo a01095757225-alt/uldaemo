@@ -1423,6 +1423,31 @@ class handler(BaseHTTPRequestHandler):
             self._send_json(200, {"ok": ok, "message": msg, "otp_token": otp_token if ok else ""})
             return
 
+        if action == "check_sid":
+            # 가입 1단계에서 이미 가입된 학번인지 미리 확인 (남용 방지용 IP 단위 호출 제한)
+            sid = str(data.get("student_id") or "").strip()
+            if not sid or len(sid) < 4 or len(sid) > 20:
+                self._send_json(400, {"ok": False, "message": "올바른 학번을 입력해주세요."})
+                return
+            rl_chk_key = f"sidchk_ip:{client_ip}"
+            ok_chk, retry_chk = _check_rate_limit(rl_chk_key, _AUTH_MAX_IP_FAILS)
+            if not ok_chk:
+                self._send_json(429, {
+                    "ok": False,
+                    "reason": "rate_limited",
+                    "retry_after": retry_chk,
+                    "message": "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.",
+                })
+                return
+            _record_rate_hit(rl_chk_key)
+            db_obj = load_cloud_db(force=True)
+            if not isinstance(db_obj, dict):
+                self._send_json(503, {"ok": False, "message": "서버 저장소에 연결할 수 없습니다."})
+                return
+            exists = isinstance((db_obj.get("users") or {}).get(sid), dict)
+            self._send_json(200, {"ok": True, "exists": exists})
+            return
+
         if action == "verify_login":
             sid = str(data.get("student_id") or "").strip()
             pw_hash = str(data.get("pw_hash") or "").strip()
@@ -1491,7 +1516,7 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "message": "올바른 학번을 입력해주세요."})
                 return
             if not pw_hash or len(pw_hash) < 32:
-                self._send_json(400, {"ok": False, "message": "비밀번호를 4자리 이상 설정해주세요."})
+                self._send_json(400, {"ok": False, "message": "비밀번호를 올바르게 설정해주세요."})
                 return
             if not nick or not dept:
                 self._send_json(400, {"ok": False, "message": "닉네임과 학과를 모두 입력해주세요."})
