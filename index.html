@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202policy1" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202cat1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -6544,7 +6544,7 @@
                     ${catPresets.map(c => {
                       const isSel = c.val === "💬 기타" ? isCustomCat : (c.val === defaultCat || String(defaultCat).includes(c.label));
                       const emo = uCatIcon(c.label, 30);
-                      return `<button type="button" id="cat_chip_${encodeURIComponent(c.val)}" class="cat-btn cat-quick-chip cw-cat-btn ${isSel ? 'active' : ''}" onclick="setCreateCat('${c.val}')"><span class="cw-cat-emoji" aria-hidden="true">${emo}</span><span>${c.label}</span></button>`;
+                      return `<button type="button" id="cat_chip_${encodeURIComponent(c.val)}" class="cat-btn cat-quick-chip cw-cat-btn ${isSel ? 'active' : ''}" data-cat="${escHtml(c.label)}" onclick="setCreateCat('${c.val}')"><span class="cw-cat-emoji" aria-hidden="true">${emo}</span><span>${c.label}</span></button>`;
                     }).join("")}
                   </div>
                   <input id="c_cat" type="hidden" value="${escHtml(defaultCat)}" />

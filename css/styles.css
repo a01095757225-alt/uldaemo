@@ -6137,8 +6137,22 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .cat-btn .u-ic-cat { margin-right: 4px; }
 .cat-btn.active .u-ic-cat, .cw-root .cw-cat-btn.cat-btn.active .u-ic { --ic-a: #FFFFFF; --ic-b: rgba(255,255,255,0.38); --ic-d: #FFFFFF; --ic-w: #287D62; }
 @media (max-width: 767px) {
-  .cw-root .cw-cat-grid .cw-cat-btn.cat-btn.active .u-ic { --ic-a: #287D62; --ic-b: #C5E6D6; --ic-d: #1F6A52; --ic-w: #FFFFFF; }
+  .cw-root .cw-cat-grid .cw-cat-btn.cat-btn.active .u-ic { --ic-a: var(--cat-a, #287D62); --ic-b: var(--cat-b, #C5E6D6); --ic-d: var(--cat-d, #1F6A52); --ic-w: #FFFFFF; }
 }
+/* 번개 만들기 카테고리별 아이콘 색: 버튼의 data-cat 값으로 --cat-a(메인) / --cat-b(연한 면) / --cat-d(진한 선)를 정하고
+   아이콘 변수(--ic-a/b/d)에 연결한다. 선택 상태는 모바일에서 색을 유지하고, PC는 어두운 칩 위라 기존 규칙대로 흰색으로 반전된다. */
+.cw-cat-btn[data-cat="밥약"] { --cat-a: #EE6C8F; --cat-b: #FFD6E0; --cat-d: #C24668; }
+.cw-cat-btn[data-cat="카공"] { --cat-a: #A8744F; --cat-b: #EBD7C6; --cat-d: #7C5233; }
+.cw-cat-btn[data-cat="운동"] { --cat-a: #F07B2E; --cat-b: #FFD9BD; --cat-d: #C65A14; }
+.cw-cat-btn[data-cat="게임"] { --cat-a: #6D5BE8; --cat-b: #D9D3FF; --cat-d: #4B3CC0; }
+.cw-cat-btn[data-cat="술/번개"] { --cat-a: #E0A000; --cat-b: #FBE6A5; --cat-d: #A67A00; }
+.cw-cat-btn[data-cat="산책"] { --cat-a: #287D62; --cat-b: #CBEBDC; --cat-d: #1F6A52; }
+.cw-cat-btn[data-cat="택시/카풀"] { --cat-a: #F7C600; --cat-b: #FFF0A8; --cat-d: #B89400; }
+.cw-cat-btn[data-cat="스터디"] { --cat-a: #3182F6; --cat-b: #CFE2FD; --cat-d: #1F5FC4; }
+.cw-cat-btn[data-cat="코노/노래방"] { --cat-a: #B455E0; --cat-b: #EBD2F8; --cat-d: #8A32B8; }
+.cw-cat-btn[data-cat="보드게임"] { --cat-a: #F04452; --cat-b: #FFD0D4; --cat-d: #C42B38; }
+.cw-cat-btn[data-cat="기타"] { --cat-a: #6B7684; --cat-b: #DDE2E8; --cat-d: #4E5968; }
+.cw-root .cw-cat-btn.cat-btn:not(.active) .u-ic { --ic-a: var(--cat-a, #287D62); --ic-b: var(--cat-b, #DDF0E7); --ic-d: var(--cat-d, #1F6A52); }
 .cw-cat-emoji { display: inline-flex; line-height: 0; filter: none; }
 .v2-sc-ic { display: inline-flex; line-height: 0; }
 .rl-emo { display: inline-flex; line-height: 0; }
