@@ -32,7 +32,7 @@ SESSION_SECRET = (
 
 # 전화번호·SNS 아이디·외부 연락처 탐지 정규식 (서버·클라이언트 공통 보안 기준)
 CONTACT_BANNED_KEYWORDS = (
-    "카톡", "카카오", "카카오톡", "톡디", "전번", "전화번호", "폰번", "연락처",
+    "카톡", "카카오", "카카오톡", "톡디", "전번", "전화번호", "폰번", "번호", "연락처",
     "오픈채팅", "옵챗", "인스타", "인스타그램", "디엠", "라인", "디스코드",
     "텔레그램", "텔그", "페북", "페이스북", "kakao", "kakaotalk", "open.kakao",
     "insta", "instagram", "discord", "telegram",
@@ -344,6 +344,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
     # 3. 번개: 공개 필드만 반환 + 작성자 ID 별칭화 + 수락 인원수(accepted_count) 포함
     safe_posts = []
     for p in raw_posts:
+        if (p.get("is_test_room") or str(p.get("title") or "") == "채팅 테스트용 번개 방 ⚡") and str(p.get("author_id") or "") != vid:
+            continue
         pid = p.get("id")
         ipid = int(pid) if pid is not None else 0
         safe_posts.append({
@@ -2183,6 +2185,54 @@ class handler(BaseHTTPRequestHandler):
             _finish_mutation(db_obj, actor_id, is_adm)
             return
 
+        if action == "checkin_arrival":
+            db_obj, actor_id, is_adm = _require_auth()
+            if not db_obj:
+                return
+            try:
+                post_id = int(data.get("post_id"))
+            except Exception:
+                self._send_json(400, {"ok": False, "message": "올바른 번개 ID가 필요합니다."})
+                return
+            post = next((p for p in (db_obj.get("posts") or []) if isinstance(p, dict) and int(p.get("id") or 0) == post_id), None)
+            if not post:
+                self._send_json(404, {"ok": False, "message": "번개 모임을 찾을 수 없습니다."})
+                return
+            is_member = (str(post.get("author_id")) == actor_id) or any(
+                isinstance(a, dict) and int(a.get("post_id") or 0) == post_id and str(a.get("applicant_id")) == actor_id and a.get("status") == "승인됨"
+                for a in (db_obj.get("applications") or [])
+            )
+            if not is_member:
+                self._send_json(403, {"ok": False, "message": "참여 중인 대화방에서만 도착 인증할 수 있어요."})
+                return
+            raw_ver = data.get("gps_verified")
+            now_ms = int(time.time() * 1000)
+            # 사생활 보호: 정확한 좌표는 저장하지 않고 약속 장소 반경 내 여부(True/False/None)만 기록
+            checkins_map = db_obj.setdefault("arrival_checkins", {})
+            post_ci = checkins_map.setdefault(str(post_id), {})
+            prev = post_ci.get(actor_id) if isinstance(post_ci.get(actor_id), dict) else {}
+            if prev.get("verified") is True:
+                verified_val = True
+            elif raw_ver is True:
+                verified_val = True
+            elif raw_ver is False:
+                verified_val = False
+            else:
+                verified_val = None
+            post_ci[actor_id] = {
+                "verified": verified_val,
+                "ts": now_ms,
+            }
+            _finish_mutation(
+                db_obj,
+                actor_id,
+                is_adm,
+                extra={"gps_verified": verified_val},
+                sync_users=False,
+                sync_posts=False,
+            )
+            return
+
         if action == "report":
             db_obj, actor_id, is_adm = _require_auth()
             if not db_obj:
@@ -2192,24 +2242,322 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "message": "본인 계정은 신고할 수 없습니다."})
                 return
             target = (db_obj.get("users") or {}).get(target_id)
+            actor = (db_obj.get("users") or {}).get(actor_id) or {}
             if not isinstance(target, dict):
                 self._send_json(404, {"ok": False, "message": "신고 대상을 찾을 수 없습니다."})
                 return
             if _is_admin_user(target):
                 self._send_json(403, {"ok": False, "message": "운영진 계정은 신고 대상에서 제외됩니다."})
                 return
+
+            now_ms = int(time.time() * 1000)
+            # 허위 신고 상습자 및 일일 과다 신고 방지
+            if not is_adm and int(actor.get("false_report_count") or 0) >= 3:
+                self._send_json(403, {"ok": False, "message": "허위 신고가 3회 이상 누적되어 신고 기능이 제한되었어요."})
+                return
+            day_ago_ms = now_ms - 24 * 3600 * 1000
+            daily_ts = [int(x) for x in (actor.get("report_daily_ts") or []) if int(x) > day_ago_ms]
+            if not is_adm and len(daily_ts) >= 3:
+                self._send_json(429, {"ok": False, "message": "하루 최대 3건까지만 신고할 수 있어요."})
+                return
+
+            report_type = str(data.get("report_type") or "chat_abuse").strip().lower()
+            if report_type not in ("noshow", "chat_abuse", "chat_contact", "post_spam"):
+                report_type = "chat_abuse"
+            reason_detail = str(data.get("reason_detail") or "").strip()[:150]
+            try:
+                post_id = int(data.get("post_id")) if data.get("post_id") else 0
+            except Exception:
+                post_id = 0
+            try:
+                talk_id = int(data.get("talk_id")) if data.get("talk_id") else 0
+            except Exception:
+                talk_id = 0
+            auto_block = bool(data.get("auto_block", True))
+
             rep_by = [str(x) for x in (target.get("reported_by") or [])]
             if actor_id in rep_by:
-                self._send_json(409, {"ok": False, "message": "동일한 학우에게 중복 신고할 수 없어요."})
+                self._send_json(409, {"ok": False, "message": "이미 신고가 확정된 학우에게는 중복 신고할 수 없어요."})
                 return
-            rep_by.append(actor_id)
-            target["reported_by"] = rep_by
-            target["report_count"] = len(rep_by)
-            target["manner_temp"] = max(0.0, round(float(target.get("manner_temp") or 36.5) - 3.0, 1))
-            if target["report_count"] >= 3:
-                target["is_suspended"] = True
-            target["updated_at"] = int(time.time() * 1000)
-            _finish_mutation(db_obj, actor_id, is_adm, extra={"report_count": target["report_count"]})
+
+            review_queue = db_obj.setdefault("admin_review_queue", [])
+            dup_key = f"{actor_id}:{target_id}:{post_id}:{report_type}"
+            if any(isinstance(q, dict) and q.get("dup_key") == dup_key for q in review_queue):
+                self._send_json(409, {"ok": False, "message": "이미 동일한 건으로 신고가 접수되었어요."})
+                return
+
+            def _apply_penalty():
+                if actor_id not in rep_by:
+                    rep_by.append(actor_id)
+                target["reported_by"] = rep_by
+                target["report_count"] = len(rep_by)
+                target["manner_temp"] = max(0.0, round(float(target.get("manner_temp") or 36.5) - 3.0, 1))
+                if target["report_count"] >= 3:
+                    target["is_suspended"] = True
+                target["updated_at"] = now_ms
+
+            def _auto_block_target():
+                if auto_block and isinstance(actor, dict):
+                    bl = [str(x) for x in (actor.get("blocked_users") or [])]
+                    if target_id not in bl:
+                        bl.append(target_id)
+                        actor["blocked_users"] = bl
+                        actor["updated_at"] = now_ms
+
+            # ---------- 1) 노쇼(불참) 신고 검증 파이프라인 ----------
+            if report_type == "noshow":
+                post = next((p for p in (db_obj.get("posts") or []) if isinstance(p, dict) and int(p.get("id") or 0) == post_id), None)
+                if not post:
+                    self._send_json(400, {"ok": False, "message": "노쇼 신고는 매칭된 번개 모임에서만 접수할 수 있어요."})
+                    return
+                participants = {str(post.get("author_id") or "")}
+                for a in (db_obj.get("applications") or []):
+                    if isinstance(a, dict) and int(a.get("post_id") or 0) == post_id and a.get("status") == "승인됨":
+                        participants.add(str(a.get("applicant_id") or ""))
+                if actor_id not in participants or target_id not in participants:
+                    self._send_json(403, {"ok": False, "message": "실제로 함께 매칭된 참여자만 노쇼 신고할 수 있어요."})
+                    return
+
+                # 약속 시각 검증 (KST 기준 약속 시각 5분 전 이전이면 노쇼 신고 불가)
+                try:
+                    import datetime
+                    kst = datetime.timezone(datetime.timedelta(hours=9))
+                    md = str(post.get("meet_date") or "").strip()
+                    mt = str(post.get("meet_time") or "").strip()
+                    if md and mt and ":" in mt:
+                        meet_dt = datetime.datetime.strptime(f"{md} {mt[:5]}", "%Y-%m-%d %H:%M").replace(tzinfo=kst)
+                        if datetime.datetime.now(kst) < (meet_dt - datetime.timedelta(minutes=5)):
+                            self._send_json(400, {"ok": False, "message": "약속 시간이 지난 뒤에만 노쇼 신고를 할 수 있어요."})
+                            return
+                except Exception:
+                    pass
+
+                post_ci = (db_obj.get("arrival_checkins") or {}).get(str(post_id)) or {}
+                rep_ver = (post_ci.get(actor_id) or {}).get("verified") if isinstance(post_ci.get(actor_id), dict) else None
+                tgt_ver = (post_ci.get(target_id) or {}).get("verified") if isinstance(post_ci.get(target_id), dict) else None
+
+                # Case A: 피신고자가 약속 장소 반경 내 GPS 현장 도착 인증을 완료한 경우 -> 거짓 신고 자동 기각
+                if tgt_ver is True:
+                    actor["false_report_count"] = int(actor.get("false_report_count") or 0) + 1
+                    actor["updated_at"] = now_ms
+                    review_queue.append({
+                        "id": now_ms,
+                        "dup_key": dup_key,
+                        "post_id": post_id,
+                        "report_type": "noshow",
+                        "target_alias": _mask_uid(target_id),
+                        "reporter_alias": _mask_uid(actor_id),
+                        "flag_reason": "noshow_rejected_target_arrived",
+                        "reason_detail": reason_detail,
+                        "flagged_at": now_ms,
+                        "status": "auto_rejected",
+                    })
+                    db_obj["admin_review_queue"] = review_queue[-200:]
+                    _finish_mutation(db_obj, actor_id, is_adm, extra={
+                        "outcome": "rejected_target_arrived",
+                        "message": "상대 학우의 약속 장소 현장 도착 인증 기록이 확인되어 노쇼 신고가 자동 기각되었어요.",
+                    })
+                    return
+
+                # Case B: 신고자가 GPS 측정 결과 약속 장소 반경 밖인 경우 -> 신고 자격 미달
+                if rep_ver is False:
+                    self._send_json(400, {"ok": False, "message": "약속 장소 반경 내에서 도착 체크인한 기록이 없어 노쇼 신고를 접수할 수 없어요."})
+                    return
+
+                daily_ts.append(now_ms)
+                actor["report_daily_ts"] = daily_ts
+                _auto_block_target()
+
+                # Case C: 신고자 현장 인증 O & 피신고자 미인증 -> 즉시 노쇼 확정
+                if rep_ver is True:
+                    _apply_penalty()
+                    review_queue.append({
+                        "id": now_ms,
+                        "dup_key": dup_key,
+                        "post_id": post_id,
+                        "report_type": "noshow",
+                        "target_alias": _mask_uid(target_id),
+                        "reporter_alias": _mask_uid(actor_id),
+                        "flag_reason": "noshow_gps_confirmed",
+                        "reason_detail": reason_detail,
+                        "flagged_at": now_ms,
+                        "status": "gps_confirmed",
+                    })
+                    db_obj["admin_review_queue"] = review_queue[-200:]
+                    _finish_mutation(db_obj, actor_id, is_adm, extra={
+                        "outcome": "confirmed",
+                        "report_count": target["report_count"],
+                        "message": "약속 장소 현장 도착 인증이 확인되어 노쇼 신고가 확정 반영되었어요 (-3.0°C).",
+                    })
+                    return
+
+                # Case D: 양쪽 다 GPS 미인증 -> 3인 이상 다수결 또는 서로 다른 2명 이상 독립 누적 시 확정, 첫 1회는 유예
+                same_post_noshow_reporters = {
+                    str(q.get("reporter_alias") or "")
+                    for q in review_queue
+                    if isinstance(q, dict) and int(q.get("post_id") or 0) == post_id and q.get("report_type") == "noshow" and q.get("target_alias") == _mask_uid(target_id)
+                }
+                pending_noshow = [str(x) for x in (target.get("pending_noshow_reporters") or [])]
+                if actor_id not in pending_noshow:
+                    pending_noshow.append(actor_id)
+                target["pending_noshow_reporters"] = pending_noshow
+
+                if (len(participants) >= 3 and len(same_post_noshow_reporters) >= 1) or len(pending_noshow) >= 2:
+                    _apply_penalty()
+                    review_queue.append({
+                        "id": now_ms,
+                        "dup_key": dup_key,
+                        "post_id": post_id,
+                        "report_type": "noshow",
+                        "target_alias": _mask_uid(target_id),
+                        "reporter_alias": _mask_uid(actor_id),
+                        "flag_reason": "noshow_accumulated_confirmed",
+                        "reason_detail": reason_detail,
+                        "flagged_at": now_ms,
+                        "status": "confirmed",
+                    })
+                    db_obj["admin_review_queue"] = review_queue[-200:]
+                    _finish_mutation(db_obj, actor_id, is_adm, extra={
+                        "outcome": "confirmed_accumulated",
+                        "report_count": target["report_count"],
+                        "message": "서로 다른 학우의 노쇼 신고가 누적 확인되어 매너온도 차감이 확정되었어요 (-3.0°C).",
+                    })
+                    return
+
+                review_queue.append({
+                    "id": now_ms,
+                    "dup_key": dup_key,
+                    "post_id": post_id,
+                    "report_type": "noshow",
+                    "target_id_ref": target_id,
+                    "reporter_id_ref": actor_id,
+                    "target_alias": _mask_uid(target_id),
+                    "reporter_alias": _mask_uid(actor_id),
+                    "flag_reason": "noshow_grace_pending",
+                    "reason_detail": reason_detail,
+                    "flagged_at": now_ms,
+                    "status": "pending",
+                })
+                db_obj["admin_review_queue"] = review_queue[-200:]
+                _finish_mutation(db_obj, actor_id, is_adm, extra={
+                    "outcome": "grace_recorded",
+                    "message": "GPS 미인증 1:1 만남으로 억울한 피해를 막기 위해 즉시 감점은 유예되고 주의 기록으로 접수되었어요. 다른 학우의 추가 신고나 운영진 검토 시 반영됩니다.",
+                })
+                return
+
+            # ---------- 2) 채팅·게시글 신고: 증거 스냅샷 수집 + AI 1차 판독 ----------
+            evidence_lines = []
+            target_sent_texts = []
+            if report_type in ("chat_abuse", "chat_contact") and post_id:
+                room_msgs = [
+                    m for m in (db_obj.get("messages") or [])
+                    if isinstance(m, dict) and int(m.get("post_id") or 0) == post_id and not m.get("deleted_all") and str(m.get("sender_id") or "") != "AI_BOT"
+                ]
+                target_msgs = [m for m in room_msgs if str(m.get("sender_id") or "") == target_id]
+                if not target_msgs:
+                    self._send_json(400, {"ok": False, "message": "해당 대화방에서 상대 학우가 보낸 메시지가 없어 신고할 수 없어요."})
+                    return
+                for m in room_msgs[-8:]:
+                    role_lbl = "피신고자" if str(m.get("sender_id") or "") == target_id else "신고자/참여자"
+                    m_txt = str(m.get("text") or "").strip()[:160]
+                    if m_txt:
+                        evidence_lines.append(f"[{role_lbl}] {m_txt}")
+                        if role_lbl == "피신고자":
+                            target_sent_texts.append(m_txt)
+            elif talk_id:
+                talk = next((t for t in (db_obj.get("plaza_talks") or []) if isinstance(t, dict) and int(t.get("id") or 0) == talk_id), None)
+                if talk and str(talk.get("text") or "").strip():
+                    t_txt = str(talk.get("text") or "").strip()[:200]
+                    evidence_lines.append(f"[피신고자 광장 글] {t_txt}")
+                    target_sent_texts.append(t_txt)
+            elif post_id:
+                post = next((p for p in (db_obj.get("posts") or []) if isinstance(p, dict) and int(p.get("id") or 0) == post_id), None)
+                if post:
+                    p_txt = f"{post.get('title') or ''} / {post.get('location') or ''} / {post.get('meeting_style') or ''}".strip()[:200]
+                    evidence_lines.append(f"[피신고자 번개 글] {p_txt}")
+                    target_sent_texts.append(p_txt)
+
+            daily_ts.append(now_ms)
+            actor["report_daily_ts"] = daily_ts
+            _auto_block_target()
+
+            # 1차 자동 판독: 규칙 기반 연락처 탐지 + Gemini AI 문맥 판독
+            ai_verdict = "보류"
+            ai_reason = "운영진 검토 대기"
+            if target_sent_texts and any(_contains_contact_info(t) for t in target_sent_texts):
+                ai_verdict = "위반"
+                ai_reason = "외부 연락처·SNS 패턴 자동 감지"
+            elif evidence_lines:
+                snapshot_text = "\n".join(evidence_lines)
+                judge_prompt = (
+                    "너는 대학교 캠퍼스 번개 매칭 앱(울대모)의 엄격하고 공정한 신고 판독관이다.\n"
+                    "아래 증거 스냅샷에서 '피신고자'가 실제로 명백한 욕설/비하/성희롱/혐오발언/협박/스팸·불법광고/외부연락처(카톡·인스타·전화번호) 우회 유도를 했는지 판별해라.\n"
+                    "규칙:\n"
+                    "- 피신고자의 명백한 정책 위반이 증거에 직접 드러날 때만 첫 단어를 '위반'으로 답해라.\n"
+                    "- 일상 대화이거나, 문맥이 모호하거나, 피신고자의 잘못이 분명하지 않으면 반드시 첫 단어를 '보류'로 답해라 (억울한 제재 방지).\n"
+                    "- 형식: '위반 | 짧은 사유' 또는 '보류 | 짧은 사유' 한 줄로만 답해라.\n\n"
+                    f"신고 유형: {report_type}\n"
+                    f"신고자 설명: {reason_detail or '(없음)'}\n"
+                    f"증거 스냅샷:\n{snapshot_text}"
+                )
+                ai_reply, _ = _call_gemini_text_with_diag(judge_prompt)
+                clean_rep = str(ai_reply or "").strip()
+                if clean_rep.startswith("위반"):
+                    ai_verdict = "위반"
+                    ai_reason = clean_rep.split("|", 1)[-1].strip()[:80] if "|" in clean_rep else "AI 정책 위반 감지"
+                elif clean_rep:
+                    ai_verdict = "보류"
+                    ai_reason = clean_rep.split("|", 1)[-1].strip()[:80] if "|" in clean_rep else "명백한 위반 근거 부족"
+
+            if ai_verdict == "위반":
+                _apply_penalty()
+                review_queue.append({
+                    "id": now_ms,
+                    "dup_key": dup_key,
+                    "post_id": post_id,
+                    "talk_id": talk_id,
+                    "report_type": report_type,
+                    "target_alias": _mask_uid(target_id),
+                    "reporter_alias": _mask_uid(actor_id),
+                    "flag_reason": f"{report_type}: {ai_reason}",
+                    "reason_detail": reason_detail,
+                    "evidence_snapshot": evidence_lines[:8],
+                    "ai_verdict": ai_verdict,
+                    "flagged_at": now_ms,
+                    "status": "ai_confirmed",
+                })
+                db_obj["admin_review_queue"] = review_queue[-200:]
+                _finish_mutation(db_obj, actor_id, is_adm, extra={
+                    "outcome": "ai_confirmed",
+                    "report_count": target["report_count"],
+                    "ai_reason": ai_reason,
+                    "message": f"증거 스냅샷 AI 판독 결과 위반({ai_reason})이 확인되어 즉시 반영되었어요 (-3.0°C).",
+                })
+                return
+
+            # 위반이 명백하지 않으면 즉시 감점하지 않고 운영진 검토 큐로 보류
+            review_queue.append({
+                "id": now_ms,
+                "dup_key": dup_key,
+                "post_id": post_id,
+                "talk_id": talk_id,
+                "report_type": report_type,
+                "target_id_ref": target_id,
+                "reporter_id_ref": actor_id,
+                "target_alias": _mask_uid(target_id),
+                "reporter_alias": _mask_uid(actor_id),
+                "flag_reason": f"{report_type}: {ai_reason}",
+                "reason_detail": reason_detail,
+                "evidence_snapshot": evidence_lines[:8],
+                "ai_verdict": ai_verdict,
+                "flagged_at": now_ms,
+                "status": "pending",
+            })
+            db_obj["admin_review_queue"] = review_queue[-200:]
+            _finish_mutation(db_obj, actor_id, is_adm, extra={
+                "outcome": "queued_review",
+                "message": "신고와 증거 스냅샷이 접수되었어요. 억울한 제재를 막기 위해 운영진 검토 후 반영되며, 상대 학우는 자동 차단되었습니다.",
+            })
             return
 
         if action in ("block_user", "unblock_user"):
@@ -2722,6 +3070,75 @@ class handler(BaseHTTPRequestHandler):
                     if isinstance(item, dict) and str(item.get("message_id")) == str(msg_id):
                         item["status"] = "resolved"
                         item["resolved_at"] = now_ms
+            elif sub == "create_test_chat_room":
+                import datetime
+                kst = datetime.timezone(datetime.timedelta(hours=9))
+                meet_dt = datetime.datetime.now(kst) + datetime.timedelta(hours=2)
+                test_uid = "TEST_MATE_01"
+                users_map = db_obj.setdefault("users", {})
+                if not isinstance(users_map.get(test_uid), dict):
+                    users_map[test_uid] = {
+                        "student_id": test_uid,
+                        "nickname": "테스트 메이트",
+                        "avatar": "🐻",
+                        "department": "IT융합학부",
+                        "mbti": "ENFP",
+                        "manner_temp": 37.8,
+                        "is_verified": True,
+                        "is_test_account": True,
+                        "created_at": now_ms,
+                        "updated_at": now_ms,
+                    }
+                for old_p in db_obj.get("posts") or []:
+                    if isinstance(old_p, dict) and (old_p.get("is_test_room") or str(old_p.get("title") or "") == "채팅 테스트용 번개 방 ⚡"):
+                        old_p["status"] = "마감됨"
+                        old_p["max_participants"] = 2
+                        old_p["is_test_room"] = True
+                test_post = {
+                    "id": now_ms,
+                    "author_id": actor_id,
+                    "title": str(data.get("title") or "채팅 테스트용 번개 방 ⚡")[:40],
+                    "category": "🍚 밥약",
+                    "meet_date": meet_dt.strftime("%Y-%m-%d"),
+                    "meet_time": meet_dt.strftime("%H:%M"),
+                    "location": "제2학생회관(22호관)",
+                    "max_participants": 2,
+                    "meeting_style": "가볍게 소통해요",
+                    "is_official": False,
+                    "is_boosted": False,
+                    "boosted_at": None,
+                    "is_test_room": True,
+                    "status": "마감됨",
+                    "created_at": now_ms,
+                    "updated_at": now_ms,
+                }
+                db_obj.setdefault("posts", []).insert(0, test_post)
+                db_obj.setdefault("applications", []).append({
+                    "id": now_ms + 1,
+                    "post_id": now_ms,
+                    "applicant_id": test_uid,
+                    "status": "승인됨",
+                    "updated_at": now_ms,
+                })
+                db_obj.setdefault("messages", []).append({
+                    "id": now_ms + 2,
+                    "post_id": now_ms,
+                    "sender_id": test_uid,
+                    "text": "안녕하세요! 채팅 테스트 방이에요. 메시지 전송, 답장, 공감 리액션, 도착했어요 체크인, 연락처 차단 등을 편하게 테스트해보세요 😊",
+                    "created_at": datetime.datetime.now(kst).strftime("%H:%M"),
+                    "is_read": 0,
+                    "reactions": {},
+                })
+                db_obj.setdefault("admin_audit_logs", []).append({
+                    "id": now_ms,
+                    "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "admin_alias": _mask_uid(actor_id),
+                    "action": "admin_create_test_chat_room",
+                    "target_alias": test_uid,
+                })
+                db_obj["admin_audit_logs"] = db_obj["admin_audit_logs"][-200:]
+                _finish_mutation(db_obj, actor_id, is_adm, extra={"post_id": now_ms}, sync_users=True, sync_posts=True)
+                return
             else:
                 self._send_json(400, {"ok": False, "message": "지원하지 않는 관리자 동작입니다."})
                 return

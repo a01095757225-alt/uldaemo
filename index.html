@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261130uiv14" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261201chatclean" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -1451,7 +1451,7 @@
               <button type="button" onclick="blockUser('${escHtml(evalTargetId)}', '${escHtml(evalTargetUser.nickname)}')" style="height:32px; padding:0 12px; border-radius:var(--radius-card); border:1px solid #E5E8EB; background:#F7F9F8; color:#4E5968; font-size:var(--fs-xs); font-weight:700; cursor:pointer;">
                 🚫 이 학우 차단
               </button>
-              <button type="button" onclick="reportNoShow('${escHtml(evalTargetId)}')" style="height:32px; padding:0 12px; border-radius:var(--radius-card); border:1px solid #FECACA; background:#FFF5F5; color:#E02020; font-size:var(--fs-xs); font-weight:700; cursor:pointer;">
+              <button type="button" onclick="reportNoShow('${escHtml(evalTargetId)}', ${post.id}, '${escHtml(evalTargetUser.nickname)}')" style="height:32px; padding:0 12px; border-radius:var(--radius-card); border:1px solid #FECACA; background:#FFF5F5; color:#E02020; font-size:var(--fs-xs); font-weight:700; cursor:pointer;">
                 🚨 노쇼 · 비매너 신고
               </button>
             </div>
@@ -3464,6 +3464,7 @@
           </button>
           ${renderConfirmDialogHtml()}
           ${renderWithdrawModalHtml()}
+          ${renderReportModalHtml()}
           ${renderPolicyModalHtml()}
           ${renderBlindPreviewModalHtml()}
           ${renderBlindOnboardingHtml()}
@@ -7479,7 +7480,7 @@
                 ${!isAccepted ? `<div style="background:#F7F9F8; border-radius:var(--radius-btn); padding:9px 12px; font-size:var(--fs-xs); color:var(--text-secondary); margin-top:10px;">상세 학과와 MBTI는 방장이 참여를 수락한 뒤에만 공개돼요.</div>` : ""}
                 ${!isAuthor ? `
                   <div style="display:flex; justify-content:flex-end; align-items:center; gap:14px; margin-top:10px; padding-top:8px; border-top:1px solid #F2F4F3;">
-                    <button type="button" onclick="reportContentOrUser('${escHtml(post.author_id)}', '방장 학우')" style="border:none; background:none; color:#E02020; font-size:var(--fs-xs); font-weight:700; cursor:pointer; padding:2px 0;">🚨 신고하기</button>
+                    <button type="button" onclick="reportContentOrUser('${escHtml(post.author_id)}', '방장 학우', { postId: ${post.id}, context: 'post', defaultType: 'post_spam' })" style="border:none; background:none; color:#E02020; font-size:var(--fs-xs); font-weight:700; cursor:pointer; padding:2px 0;">🚨 신고하기</button>
                     <button type="button" onclick="blockUser('${escHtml(post.author_id)}', '방장 학우')" style="border:none; background:none; color:var(--text-secondary); font-size:var(--fs-xs); font-weight:600; cursor:pointer; padding:2px 0;">🚫 이 학우 차단하기</button>
                   </div>
                 ` : ""}
@@ -8987,7 +8988,7 @@
                           <button type="button" aria-label="게시글 더보기" onclick="event.stopPropagation(); state.open_talk_more_id=(String(state.open_talk_more_id)===String(${t.id}) ? null : ${t.id}); render();" style="min-width:44px; min-height:44px; border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-lg); font-weight:700; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; border-radius:var(--radius-btn);">⋯</button>
                           ${String(state.open_talk_more_id) === String(t.id) ? `
                             <div style="position:absolute; right:0; top:44px; z-index:40; min-width:132px; background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-btn); box-shadow:0 8px 24px rgba(25,31,40,0.14); overflow:hidden;">
-                              <button type="button" onclick="state.open_talk_more_id=null; reportContentOrUser('${escHtml(t.author_id)}', '광장 작성 학우');" style="width:100%; min-height:44px; padding:0 14px; border:none; border-bottom:1px solid #F2F4F3; background:#FFFFFF; color:#D93025; font-size:var(--fs-sm); font-weight:700; text-align:left; cursor:pointer;">신고하기</button>
+                              <button type="button" onclick="state.open_talk_more_id=null; reportContentOrUser('${escHtml(t.author_id)}', '광장 작성 학우', { talkId: ${t.id}, context: 'plaza', defaultType: 'post_spam' });" style="width:100%; min-height:44px; padding:0 14px; border:none; border-bottom:1px solid #F2F4F3; background:#FFFFFF; color:#D93025; font-size:var(--fs-sm); font-weight:700; text-align:left; cursor:pointer;">신고하기</button>
                               <button type="button" onclick="state.open_talk_more_id=null; blockUser('${escHtml(t.author_id)}', '광장 작성 학우');" style="width:100%; min-height:44px; padding:0 14px; border:none; background:#FFFFFF; color:var(--text-primary); font-size:var(--fs-sm); font-weight:700; text-align:left; cursor:pointer;">작성자 차단</button>
                             </div>
                           ` : ""}
@@ -9711,7 +9712,7 @@
         .filter(a => Number(a.post_id) === Number(post.id) && a.status === "승인됨")
         .map(a => String(a.applicant_id));
       const memberIds = [String(post.author_id), ...approvedIds.filter(id => id !== String(post.author_id))];
-      const arrived = Boolean(state[`chat_arrived_${post.id}`]);
+      const arrived = hasUserSentArrivalMsg(post.id);
       const partnerId = room.partnerId && String(room.partnerId) !== myId ? String(room.partnerId) : null;
       const membersHtml = memberIds.map(uid => {
         const u = DB.users[uid] || { avatar: "🙂" };
@@ -9730,16 +9731,15 @@
         <aside class="tk-chat-info-pane" aria-label="대화방 정보">
           <div class="tci-section-title">참여자 ${memberIds.length}명</div>
           <div class="tci-members">${membersHtml}</div>
-          <div class="tci-safe">🛡️ 연락처는 앱 안에서만 오가요. 불편하면 언제든 신고하거나 나갈 수 있어요.</div>
-          <div class="tci-place">
+          <div class="tci-place" style="margin-top:16px;">
             <div class="tci-place-title">📍 만나는 곳</div>
             <div class="tci-place-sub">${escHtml(post.location || "")} · ${escHtml(formatPostWhenLabel(post))}</div>
-            <button type="button" class="tci-arrive ${arrived ? 'is-done' : ''}" onclick="markChatArrival(${post.id})">${arrived ? "도착 체크 완료 ✓" : "도착했어요"}</button>
+            ${arrived ? '' : `<button type="button" class="tci-arrive" onclick="markChatArrival(${post.id})">도착했어요</button>`}
           </div>
           <button type="button" class="tci-link" onclick="openDetailModal(${post.id})">번개 상세 보기 ›</button>
-          <div class="tci-bottom">
-            ${partnerId ? `<button type="button" class="tci-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}')">신고하기</button>` : ""}
-            <button type="button" class="tci-btn is-danger" onclick="leaveChatRoom(${post.id})">대화방 나가기</button>
+          <div class="tci-bottom" style="flex-direction:row; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid #F2F4F3; padding-top:14px;">
+            ${partnerId ? `<button type="button" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' })" style="border:none; background:transparent; color:#8B95A1; font-size:13px; font-weight:600; padding:6px 4px; cursor:pointer;">신고하기</button>` : "<span></span>"}
+            <button type="button" onclick="leaveChatRoom(${post.id})" style="border:none; background:transparent; color:#D93025; font-size:13px; font-weight:700; padding:6px 4px; cursor:pointer;">대화방 나가기</button>
           </div>
         </aside>
       `;
@@ -9805,7 +9805,7 @@
                 번개 상세
               </button>
               ${partnerId && String(partnerId) !== myId ? `
-                <button type="button" class="chat-desktop-only-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}')" style="min-height:44px; padding:0 10px; border-radius:var(--radius-btn); border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-sm); font-weight:600; cursor:pointer; white-space:nowrap;" title="비매너·연락처 요구 신고">
+                <button type="button" class="chat-desktop-only-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' })" style="min-height:44px; padding:0 10px; border-radius:var(--radius-btn); border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-sm); font-weight:600; cursor:pointer; white-space:nowrap;" title="비매너·연락처 요구 신고">
                   신고
                 </button>
               ` : ""}
@@ -9821,7 +9821,7 @@
                 후기 쓰기
               </button>
               ${partnerId && String(partnerId) !== myId ? `
-                <button type="button" class="btn" style="width:auto; min-height:44px; font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-btn); padding:0 14px; cursor:pointer;" onclick="state.open_chat_more_id=null; reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}');">
+                <button type="button" class="btn" style="width:auto; min-height:44px; font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-btn); padding:0 14px; cursor:pointer;" onclick="state.open_chat_more_id=null; reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' });">
                   신고하기
                 </button>
               ` : ""}
@@ -9831,24 +9831,15 @@
             </div>
           ` : ""}
 
-          <!-- FLOW 5: 상단 고정 약속 + 도착 체크인 카드 -->
-          <div class="v2-chat-arrival-card">
-            <div style="min-width:0; flex:1;">
-              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                <span style="font-size:var(--fs-md); flex-shrink:0;">📍</span>
-                <span style="font-size:var(--fs-sm); font-weight:800; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.location)} · ${escHtml(post.meet_time || '오늘')}</span>
-                ${getPostTimeChip(post)}
-              </div>
-              <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
-                ${state[`chat_arrived_${post.id}`] ? '내 도착을 알렸어요 · 약속 장소에서 기다리는 중' : `참여 ${totalMembers}명 · 도착하면 체크인해 주세요`}
-              </div>
+          <!-- 모바일·태블릿 전용 상단 슬림 도착 체크인 바 (1280px+에서는 우측 정보 패널에 통합) -->
+          <div class="v2-chat-arrival-card" style="padding:8px 14px; margin:8px 14px 4px;">
+            <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+              <span style="font-size:13px; flex-shrink:0;">📍</span>
+              <span style="font-size:13px; font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.location)} · ${escHtml(post.meet_time || '오늘')}</span>
             </div>
-            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-              <button type="button" onclick="openDetailModal(${post.id})" style="height:32px; padding:0 10px; border-radius:10px; border:1px solid #E5E8EB; background:#FFFFFF; color:var(--text-primary); font-size:var(--fs-xs); font-weight:700; cursor:pointer;">지도</button>
-              <button type="button" class="v2-arrival-btn ${state[`chat_arrived_${post.id}`] ? 'arrived' : ''}" onclick="markChatArrival(${post.id})">
-                ${state[`chat_arrived_${post.id}`] ? '도착했어요 ✓' : '도착했어요'}
-              </button>
-            </div>
+            ${hasUserSentArrivalMsg(post.id) ? '' : `
+              <button type="button" class="v2-arrival-btn" onclick="markChatArrival(${post.id})">도착했어요</button>
+            `}
           </div>
 
           <!-- 메시지 목록 + 스크롤 업 시 '새 메시지 도착 ↓' 플로팅 칩 -->
@@ -9866,15 +9857,20 @@
             <div id="ai_drawer_slot_${post.id}">${renderAiDrawerInnerHtml(post)}</div>
             <div id="chat_compose_banner_${post.id}">${renderChatComposeBannerHtml(post.id)}</div>
 
-            <div class="fade-scroll-wrap" style="margin-bottom:8px;">
-              <div class="chat-quick-bar" style="display:flex; gap:6px; overflow-x:auto; white-space:nowrap; -webkit-overflow-scrolling:touch; padding:2px 24px 4px 2px;">
-                ${getQuickChatPhrasesForCurrentUser().map(phrase => `
-                  <button type="button" class="cat-btn" style="min-height:44px; font-size:var(--fs-xs); padding:0 12px; flex-shrink:0; white-space:nowrap;" onmousedown="event.preventDefault()" onclick="sendQuickChatPhrase(${post.id}, '${escHtml(phrase)}')">${escHtml(phrase)}</button>
-                `).join("")}
+            ${state[`chat_quick_open_${post.id}`] ? `
+              <div class="fade-scroll-wrap" style="margin-bottom:8px;">
+                <div class="chat-quick-bar" style="display:flex; gap:6px; overflow-x:auto; white-space:nowrap; -webkit-overflow-scrolling:touch; padding:2px 24px 4px 2px;">
+                  ${getQuickChatPhrasesForCurrentUser().map(phrase => `
+                    <button type="button" class="cat-btn" style="min-height:36px; font-size:var(--fs-xs); padding:0 12px; flex-shrink:0; white-space:nowrap;" onmousedown="event.preventDefault()" onclick="state['chat_quick_open_${post.id}']=false; sendQuickChatPhrase(${post.id}, '${escHtml(phrase)}')">${escHtml(phrase)}</button>
+                  `).join("")}
+                </div>
               </div>
-            </div>
+            ` : ""}
 
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button type="button" onclick="state['chat_quick_open_${post.id}']=!state['chat_quick_open_${post.id}']; render();" title="빠른 답장 열기/접기" aria-label="빠른 답장" style="height:40px; padding:0 10px; border-radius:var(--radius-card); border:1px solid ${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#E5E8EB'}; background:${state[`chat_quick_open_${post.id}`] ? '#EEF8F3' : '#FFFFFF'}; color:${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#4E5968'}; font-size:var(--fs-xs); font-weight:700; display:inline-flex; align-items:center; gap:3px; cursor:pointer; flex-shrink:0;">
+                <span>⚡</span>
+              </button>
               <button type="button" onclick="toggleAiDrawer(${post.id})" title="AI 대화 소재 추천 열기/접기" style="height:40px; padding:0 11px; border-radius:var(--radius-card); border:1.5px solid #C5E6D6; background:#EEF8F3; color:#287D62; font-size:var(--fs-xs); font-weight:800; display:inline-flex; align-items:center; gap:4px; cursor:pointer; flex-shrink:0;">
                 <span>✨</span><span>AI</span>
               </button>
@@ -9927,16 +9923,43 @@
       if (!updateChatBoxDOM(postId, false)) render();
     }
 
+    function hasUserSentArrivalMsg(postId) {
+      const pid = Number(postId);
+      const myId = String(state.user_id || "");
+      if (state[`chat_arrived_${pid}`]) return true;
+      return (DB.messages || []).some(m => Number(m.post_id) === pid && String(m.sender_id) === myId && !m.deleted_all && String(m.text || "").includes("도착했어요"));
+    }
+
     function markChatArrival(postId) {
       const pid = Number(postId);
-      const already = Boolean(state[`chat_arrived_${pid}`]);
+      const already = hasUserSentArrivalMsg(pid);
       state[`chat_arrived_${pid}`] = true;
       if (!already) {
         sendQuickChatPhrase(pid, "도착했어요! 지금 도착해서 기다리고 있어요 🙌");
-      } else {
-        showToast("이미 도착 체크인을 완료했어요.");
       }
       render();
+      // 현장 도착 GPS 반경 검증 (사생활 보호: 실제 좌표는 전송하지 않고 약속 장소 반경 220m 이내 여부만 기록)
+      const post = (DB.posts || []).find(p => Number(p.id) === pid);
+      if (navigator && navigator.geolocation && post && typeof getBuildingCoords === "function" && typeof calcDistanceMeters === "function") {
+        const targetCoords = getBuildingCoords(post.location);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const distM = calcDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetCoords[0], targetCoords[1]);
+            const isVerified = distM <= 220;
+            callApiAction("checkin_arrival", { post_id: pid, gps_verified: isVerified }).then((r) => {
+              if (r && r.ok && isVerified) {
+                showToast("📍 약속 장소 현장 도착 인증이 완료되었어요 (허위 노쇼 신고 보호)");
+              }
+            }).catch(() => {});
+          },
+          () => {
+            callApiAction("checkin_arrival", { post_id: pid, gps_verified: null }).catch(() => {});
+          },
+          { enableHighAccuracy: true, timeout: 4500, maximumAge: 60000 }
+        );
+      } else {
+        callApiAction("checkin_arrival", { post_id: pid, gps_verified: null }).catch(() => {});
+      }
     }
 
     function sendQuickChatPhrase(postId, phrase) {
@@ -10168,15 +10191,7 @@
           : formatMsgTime(m.id);
       };
 
-      const dateHeaderHtml = `
-        <div style="text-align:center; margin:4px 0 12px;">
-          <span style="display:inline-flex; align-items:center; gap:5px; background:#EDF1EF; border-radius:var(--radius-chip); padding:5px 13px; font-size:var(--fs-xs); font-weight:700; color:#4E5968;">
-            <span>🔒</span><span>방장 수락 완료 · 연락처는 공개되지 않아요</span>
-          </span>
-        </div>
-      `;
-
-      return dateHeaderHtml + msgs.map((m, idx) => {
+      return msgs.map((m, idx) => {
         if (m.sender_id === "AI_BOT") {
           const cleanAiText = String(m.text || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
           const aiSuggestions = Array.isArray(m.suggestions) ? m.suggestions : [];
@@ -10331,7 +10346,8 @@
           const val = String(el.value || "");
           const hasContact = (typeof checkContactLeak === "function" && checkContactLeak(val))
             || /01[016789][-\s.]?\d{2,4}/.test(val)
-            || /(카톡|카카오톡|인스타|인스타그램|페북|라인|디엠|dm)\s*[:：]?\s*[a-zA-Z0-9._@]{2,}/i.test(val);
+            || /(카톡|카카오톡|인스타|인스타그램|페북|라인|디엠|dm)\s*[:：]?\s*[a-zA-Z0-9._@]{2,}/i.test(val)
+            || /번호/.test(val);
           warnEl.style.display = hasContact ? "flex" : "none";
         }
       }
@@ -10372,7 +10388,7 @@
         return;
       }
 
-      const banned = ["카톡", "카카오", "카카오톡", "톡디", "전번", "전화번호", "폰번", "연락처", "010-", "오픈채팅", "옵챗", "인스타", "디엠", "라인", "디스코드", "텔레그램", "텔그", "페북", "kakao", "insta", "discord", "telegram"];
+      const banned = ["카톡", "카카오", "카카오톡", "톡디", "전번", "전화번호", "폰번", "번호", "연락처", "010-", "오픈채팅", "옵챗", "인스타", "디엠", "라인", "디스코드", "텔레그램", "텔그", "페북", "kakao", "insta", "discord", "telegram"];
       const phoneRe = /(?:01[016789]|공일공)[\s.\-]*\d{3,4}[\s.\-]*\d{4}/;
       const emailRe = /[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/;
       const snsHandleRe = /(?:^|\s)@[a-zA-Z0-9_.]{3,30}\b|(?:ig|id|카톡|인스타)\s*[:=]\s*[a-zA-Z0-9_.]{3,30}/i;
@@ -10634,34 +10650,132 @@
       if (curInput) curInput.focus();
     }
 
-    function reportContentOrUser(targetSid, targetLabel) {
+    function reportContentOrUser(targetSid, targetLabel, opts = {}) {
       const uid = String(targetSid || "").trim();
       if (!uid) return;
       if (String(state.user_id) === uid) return showToast("본인 계정은 신고할 수 없어요.");
       if (isTargetAdminUser(uid)) return showToast("운영진 공식 계정은 신고 대상에서 제외됩니다.");
-      openConfirmDialog({
-        title: "🚨 비매너 · 불건전 콘텐츠 신고",
-        desc: `${targetLabel || "해당 학우"}를 신고할까요?\n\n욕설·혐오·스팸·외부 연락처 강요 등 무관용 원칙 위반 시 매너온도 -3.0°C 차감 및 누적 3회 시 즉시 계정 정지 처리됩니다.`,
-        confirmText: "신고 접수",
-        cancelText: "취소",
-        isDanger: true,
-        onConfirm: () => reportNoShow(uid)
+      const context = opts.context || "chat";
+      const defaultType = opts.defaultType || (context === "review" ? "noshow" : (context === "chat" ? "chat_abuse" : "post_spam"));
+      state.report_modal = {
+        targetId: uid,
+        targetLabel: targetLabel || "해당 학우",
+        postId: Number(opts.postId || 0),
+        talkId: Number(opts.talkId || 0),
+        context,
+        reportType: defaultType,
+        reasonDetail: "",
+        autoBlock: true,
+        submitting: false
+      };
+      render();
+    }
+
+    function reportNoShow(partnerId, postId = 0, targetLabel = "상대 학우") {
+      if (!state.user_id || !partnerId) return;
+      reportContentOrUser(partnerId, targetLabel, {
+        postId: Number(postId || state.review_modal_post_id || state.active_chat_post_id || 0),
+        context: "review",
+        defaultType: "noshow"
       });
     }
 
-    async function reportNoShow(partnerId) {
-      if (!state.user_id || !partnerId) return;
-      const targetId = String(partnerId);
-      if (String(state.user_id) === targetId) {
-        return showToast("본인 계정은 신고할 수 없어요.");
-      }
-      if (isTargetAdminUser(targetId)) {
-        return showToast("운영진 공식 계정은 신고 대상에서 제외됩니다.");
-      }
-      const res = await callApiAction("report", { target_user_id: targetId });
-      if (!res.ok) return showToast(res.message || "신고 처리에 실패했어요.");
-      showToast(`신고가 접수되었습니다 (누적 ${res.report_count || 1}/3회 · 매너온도 -3.0°C 차감 및 상대방 인증 뱃지 즉시 회수).`);
+    function closeReportModal() {
+      state.report_modal = null;
       render();
+    }
+
+    function renderReportModalHtml() {
+      const rm = state.report_modal;
+      if (!rm) return "";
+      const isChatOrReview = rm.context === "chat" || rm.context === "review";
+      const options = isChatOrReview
+        ? [
+            { val: "noshow", label: "⏰ 노쇼 (약속 불참)" },
+            { val: "chat_abuse", label: "🤬 욕설 · 비하 · 불쾌한 언행" },
+            { val: "chat_contact", label: "🔒 외부 연락처 요구 · 사생활 침해" },
+            { val: "post_spam", label: "🚫 불건전 목적 · 광고 · 스팸" }
+          ]
+        : [
+            { val: "post_spam", label: "🚫 불건전 목적 · 광고 · 스팸" },
+            { val: "chat_abuse", label: "🤬 욕설 · 비하 · 혐오 표현" },
+            { val: "chat_contact", label: "🔒 외부 연락처 기재 · 유도" }
+          ];
+      const isNoshow = rm.reportType === "noshow";
+      const guideText = isNoshow
+        ? "📍 약속 장소 반경 현장 도착 인증과 참여자 교차 검증으로 판정돼요. 상대가 현장에 도착한 기록이 있으면 자동 기각되며, 1:1 미인증 건은 1회 유예 후 누적 시 반영돼요."
+        : "🤖 최근 대화·게시글 증거 스냅샷을 AI가 1차 판독해요. 명백한 위반이 확인되지 않으면 억울한 제재를 막기 위해 즉시 감점 없이 운영진 검토로 넘어가요.";
+
+      return `
+        <div class="modal-backdrop" role="dialog" aria-modal="true" aria-label="신고하기" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,0.52); backdrop-filter:blur(4px);" onclick="if(event.target===this && !state.report_modal.submitting) closeReportModal();">
+          <div style="background:#FFFFFF; width:100%; max-width:420px; border-radius:20px; padding:22px 20px; box-shadow:0 18px 40px rgba(0,0,0,0.22);" onclick="event.stopPropagation()">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <span style="font-size:18px; font-weight:800; color:#191F28;">🚨 신고하기</span>
+              <button type="button" onclick="closeReportModal()" aria-label="닫기" style="border:none; background:none; font-size:18px; color:#6B7684; cursor:pointer; min-width:36px; min-height:36px;">✕</button>
+            </div>
+            <div style="font-size:13px; color:#6B7684; margin-bottom:14px;">
+              <b>${escHtml(rm.targetLabel)}</b>에 대한 신고 사유를 선택해 주세요.
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:7px; margin-bottom:12px;">
+              ${options.map(opt => {
+                const active = rm.reportType === opt.val;
+                return `
+                  <button type="button" onclick="state.report_modal.reportType='${opt.val}'; render();" style="text-align:left; padding:11px 13px; border-radius:12px; border:${active ? '1.5px solid #287D62' : '1px solid #E5E8EB'}; background:${active ? '#EEF8F3' : '#FFFFFF'}; color:${active ? '#1F6A52' : '#191F28'}; font-size:13.5px; font-weight:${active ? '800' : '600'}; cursor:pointer;">
+                    ${opt.label}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="v2-callout mint" style="margin-bottom:12px; font-size:12px; line-height:1.5;">
+              <span>${guideText}</span>
+            </div>
+
+            <textarea id="report_reason_input" class="input" rows="2" maxlength="150" oninput="if(state.report_modal) state.report_modal.reasonDetail=this.value;" placeholder="구체적인 상황을 간단히 적어주세요 (선택 · 최대 150자)" style="min-height:66px; font-size:13px; margin-bottom:10px; resize:none;">${escHtml(rm.reasonDetail || "")}</textarea>
+
+            <label style="display:flex; align-items:center; gap:8px; font-size:13px; color:#4E5968; margin-bottom:16px; cursor:pointer;">
+              <input type="checkbox" ${rm.autoBlock ? "checked" : ""} onchange="if(state.report_modal) state.report_modal.autoBlock=this.checked;" />
+              <span>신고와 함께 이 학우 자동 차단하기</span>
+            </label>
+
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn" ${rm.submitting ? "disabled" : ""} onclick="closeReportModal()" style="flex:1; min-height:46px; border-radius:12px; font-size:14px; font-weight:700;">취소</button>
+              <button type="button" ${rm.submitting ? "disabled" : ""} onclick="submitVerifiedReport()" style="flex:1; min-height:46px; border-radius:12px; border:none; background:#D93025; color:#FFFFFF; font-size:14px; font-weight:800; opacity:${rm.submitting ? '0.6' : '1'}; cursor:${rm.submitting ? 'wait' : 'pointer'};">
+                ${rm.submitting ? "증거 판독 중..." : "신고 접수"}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function submitVerifiedReport() {
+      const rm = state.report_modal;
+      if (!rm || rm.submitting) return;
+      rm.submitting = true;
+      render();
+      try {
+        const res = await callApiAction("report", {
+          target_user_id: rm.targetId,
+          report_type: rm.reportType,
+          post_id: rm.postId || 0,
+          talk_id: rm.talkId || 0,
+          reason_detail: String(rm.reasonDetail || "").trim().slice(0, 150),
+          auto_block: Boolean(rm.autoBlock)
+        });
+        state.report_modal = null;
+        if (!res || !res.ok) {
+          render();
+          return showToast((res && res.message) || "신고 처리에 실패했어요.");
+        }
+        showToast(res.message || "신고가 접수되었어요.");
+        render();
+      } catch (e) {
+        if (state.report_modal) state.report_modal.submitting = false;
+        render();
+        showToast("신고 처리 중 오류가 발생했어요.");
+      }
     }
 
     // =========================================================
@@ -10981,6 +11095,12 @@
                 <span style="font-size:var(--fs-md); font-weight:700;">관심 카테고리 · 알림</span>
                 <span class="tk-menu-arrow">›</span>
               </button>
+              ${isCurrentUserAdmin() ? `
+                <button type="button" id="btn-admin-test-chat" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="createAdminTestChatRoom()">
+                  <span style="font-size:var(--fs-md); font-weight:700; color:#287D62;">💬 채팅 테스트 방 만들기 (운영진)</span>
+                  <span class="tk-menu-arrow">›</span>
+                </button>
+              ` : ""}
               ${!isCurrentUserAdmin() ? `
                 <button type="button" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="toggleProfileSection('pw')">
                   <span style="font-size:var(--fs-md); font-weight:700;">비밀번호 변경</span>
@@ -11010,6 +11130,19 @@
 
         </div>
       `;
+    }
+
+    async function createAdminTestChatRoom() {
+      const res = await callApiAction("admin_action", { sub_action: "create_test_chat_room" });
+      if (!res || !res.ok) {
+        return showToast((res && res.message) || "테스트 채팅방 생성에 실패했어요.");
+      }
+      showToast("💬 채팅 테스트 방을 만들었어요!");
+      if (res.post_id) {
+        state.active_chat_post_id = Number(res.post_id);
+        state.chat_list_mode = false;
+      }
+      switchTab("채팅");
     }
 
     function wrapProfileSectionSheet(title, innerHtml, badgeHtml = "") {
@@ -12025,6 +12158,7 @@
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
       const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
       if (e.key === "Escape") {
+        if (state.report_modal && !state.report_modal.submitting) { closeReportModal(); return; }
         if (state.create_done_post) { state.create_done_post = null; render(); return; }
         if (state.apply_sheet_post_id) { state.apply_sheet_post_id = null; render(); return; }
         if (state.show_poll_form && typeof closeCreatePollModal === "function") { closeCreatePollModal(); return; }
