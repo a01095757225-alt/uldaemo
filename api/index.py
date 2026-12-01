@@ -186,6 +186,43 @@ def _resolve_uid(raw_id: str, users_dict: dict) -> str:
     return s
 
 
+_ULSAN_COLLEGES = (
+    "아산아너스칼리지", "미래엔지니어링융합대학", "스마트도시융합대학",
+    "경영·공공정책대학", "인문예술대학", "의과대학",
+)
+# index.html getBroadCollege()와 동일한 순서·패턴 (단과대 접두어가 없는 레거시 학과 문자열용)
+_COLLEGE_GUESS_PATTERNS = (
+    ("아산아너스칼리지", r"아산아너스|자율전공|자유전공"),
+    ("의과대학", r"의과|의예|의학|간호|약학"),
+    ("스마트도시융합대학", r"스마트도시|건축|도시|토목|건설|디자인|의류|패션|스포츠|체육"),
+    ("경영·공공정책대학", r"경영|경제|회계|공공|행정|법학|사회|복지|경찰|아동"),
+    ("인문예술대학", r"인문|글로벌인문|국어|국문|영어|영문|일어|중국|프랑스|스페인|역사|철학|예술|음악|미술"),
+    ("미래엔지니어링융합대학", r"미래엔지니어링|모빌리티|기계|조선|항공|에너지|화공|화학공|신소재|첨단소재|반도체|전기|전자|ICT|IT|컴퓨터|소프트웨어|AI|인공지능|산업|데이터|수학|물리|화학|바이오|생명|식품영양|융합"),
+)
+
+
+def _split_college_dept(dept_raw):
+    """저장된 department('단과대 · 학과' 또는 레거시 단일 문자열)를 (단과대, 학과명)으로 분리. 모르면 빈 문자열."""
+    s = str(dept_raw or "").strip()
+    if not s or s == "울산대":
+        return "", ""
+    if " · " in s:
+        head, tail = s.split(" · ", 1)
+        head, tail = head.strip(), tail.strip()
+        if head in _ULSAN_COLLEGES:
+            return head, tail
+    for college, pat in _COLLEGE_GUESS_PATTERNS:
+        if re.search(pat, s, re.I):
+            return college, s
+    return "", s
+
+
+def _profile_flag(user_obj: dict, key: str, default: bool) -> bool:
+    """프로필 공개 설정 읽기. 기존 가입자는 값이 없으므로 기본값을 적용 (DB 일괄 변경 없음)."""
+    v = (user_obj or {}).get(key)
+    return v if isinstance(v, bool) else default
+
+
 def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = False):
     if not isinstance(db_obj, dict):
         return None
@@ -267,8 +304,9 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
     # 2. 회원 응답 필터링 (일반 학생·관리자 공통):
     #    - 본인: 본인 프로필 전체(pw_hash 제외, role/report_count/bonus_score/streak_days 포함)
     #    - 타인(신청 대기중 포함 미승인 상태): nickname, avatar, manner_temp, verified_badges만
-    #      (role, report_count, bonus_score, streak_days, department, mbti, bio, keywords, email, gender, student_id 제외)
-    #    - 타인(승인됨 파트너): department, mbti, bio, keywords만 추가 공개
+    #      (role, report_count, bonus_score, streak_days, college, department, mbti, bio, keywords, email, gender, student_id 제외)
+    #    - 타인(승인됨 파트너): mbti, bio, keywords 추가 공개 + 상대의 공개 설정에 따라 college(기본 ON)·department(기본 OFF)
+    #      (학번·학년은 어떤 경우에도 타인에게 내려주지 않음)
     safe_users = {}
     for uid, u in users.items():
         if not isinstance(u, dict):
@@ -279,6 +317,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             su["has_pw"] = bool(u.get("pw_hash"))
             su["role"] = "admin" if _is_admin_user(u) else "user"
             su["verified_badges"] = _public_verified_badges(u)
+            su["show_college"] = _profile_flag(u, "show_college", True)
+            su["show_department"] = _profile_flag(u, "show_department", False)
             su.pop("pw_hash", None)
             safe_users[vid] = su
         else:
@@ -290,7 +330,12 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
                 "verified_badges": _public_verified_badges(u),
             }
             if uid_str in accepted_partner_ids:
-                su["department"] = str(u.get("department") or "울산대")
+                # 단과대·학과는 수락 후에도 상대가 켠 항목만 내려준다 (기본: 단과대 ON, 학과 OFF)
+                _college, _dept_name = _split_college_dept(u.get("department"))
+                if _college and _profile_flag(u, "show_college", True):
+                    su["college"] = _college
+                if _dept_name and _profile_flag(u, "show_department", False):
+                    su["department"] = _dept_name
                 su["mbti"] = str(u.get("mbti") or "모름/비공개")
                 su["bio"] = str(u.get("bio") or "")
                 su["keywords"] = list(u.get("keywords") or [])
@@ -2250,6 +2295,9 @@ class handler(BaseHTTPRequestHandler):
                 actor["department"] = str(data["department"]).strip()[:24]
             if "avatar" in data and str(data["avatar"]).strip():
                 actor["avatar"] = str(data["avatar"]).split(" ")[0][:4]
+            for _vis_key in ("show_college", "show_department"):
+                if _vis_key in data and isinstance(data[_vis_key], bool):
+                    actor[_vis_key] = data[_vis_key]
             if "mbti" in data:
                 actor["mbti"] = str(data["mbti"] or "모름/비공개").strip()[:12]
             if "bio" in data:

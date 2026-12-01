@@ -548,6 +548,7 @@
               avatar: u.avatar || "🐶",
               manner_temp: u.manner_temp != null ? u.manner_temp : 36.5,
               verified_badges: Array.isArray(u.verified_badges) ? u.verified_badges : [],
+              ...(u.college ? { college: u.college } : {}),
               ...(u.department ? { department: u.department } : {}),
               ...(u.mbti ? { mbti: u.mbti } : {}),
               ...(u.bio ? { bio: u.bio } : {}),
@@ -7141,6 +7142,53 @@
       return "울산대 재학생";
     }
 
+    // ---- 프로필 공개 설정 (단과대 기본 ON / 학과 기본 OFF, 수락한 번개의 채팅방에서만 노출) ----
+    // 기존 가입자는 값이 없으므로 읽을 때 기본값을 적용한다 (DB 일괄 변경 없음).
+    function getProfileVisibility(u) {
+      const o = u || {};
+      return {
+        college: typeof o.show_college === "boolean" ? o.show_college : true,
+        department: typeof o.show_department === "boolean" ? o.show_department : false
+      };
+    }
+
+    async function applyProfileVisibility(key, value) {
+      const res = await callApiAction("update_profile", { [key]: value });
+      if (!res.ok) { showToast(res.message || "공개 설정 저장에 실패했어요."); }
+      render();
+    }
+
+    function toggleProfileVisibility(key) {
+      if (key !== "show_college" && key !== "show_department") return;
+      const me = (DB.users || {})[state.user_id] || {};
+      const cur = getProfileVisibility(me);
+      const curVal = key === "show_college" ? cur.college : cur.department;
+      const next = !curVal;
+      if (key === "show_department" && next) {
+        openConfirmSheet({
+          title: "학과를 공개할까요?",
+          desc: "이 설정은 수락한 상대에게만 보입니다. 수락 전에는 누구에게도 보이지 않아요.",
+          confirmText: "공개하기",
+          cancelText: "취소",
+          onConfirm: () => applyProfileVisibility(key, true)
+        });
+        return;
+      }
+      applyProfileVisibility(key, next);
+    }
+
+    // 채팅방 헤더용: 수락된 상대 중 서버가 단과대/학과를 내려준 사람만 표시 (수락 전·비공개 설정이면 빈 문자열)
+    function renderChatAffiliationHtml(otherIds) {
+      const parts = (otherIds || []).map(uid => {
+        const u = (DB.users || {})[uid];
+        if (!u) return "";
+        const info = [u.college, u.department].filter(Boolean).join(" · ");
+        return info ? `${u.nickname || "학우"} · ${info}` : "";
+      }).filter(Boolean);
+      if (!parts.length) return "";
+      return `<div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(parts.join("  /  "))}</div>`;
+    }
+
     function confirmDeletePost(postId) {
       const p = (DB.posts || []).find(x => x.id === postId);
       const count = (DB.applications || []).filter(a => a.post_id === postId && a.applicant_id !== state.user_id).length;
@@ -7174,7 +7222,7 @@
       const hostTier = getTierByTemp(hostRawTemp);
       const myApp = apps.find(a => String(a.applicant_id) === String(state.user_id));
       const isAccepted = isAuthor || (myApp && myApp.status === "승인됨");
-      const deptDisplay = isAccepted ? author.department : getBroadCollege(author.department);
+      // 단과대·학과는 번개 상세/목록에는 표시하지 않고, 수락한 번개의 채팅방 안에서만 보여준다.
       const mbtiDisplay = isAccepted ? author.mbti : "MBTI 비공개";
       const isFull = acceptedCnt >= maxP || post.status !== "모집중";
       const isPastPost = isPostExpired(post) || post.status === "종료" || post.status === "취소됨";
@@ -7229,7 +7277,7 @@
           avatar: hostAvatar,
           name: hostName,
           role: isAuthor ? "방장 · 나" : "방장",
-          sub: `${deptDisplay} · ${hostTier.displayTemp}°C`
+          sub: `${hostTier.displayTemp}°C`
         });
         approvedApps.forEach(a => {
           const u = DB.users[a.applicant_id] || { avatar: "🐱", nickname: "학우", department: "울산대", manner_temp: 36.5 };
@@ -7241,7 +7289,7 @@
             avatar: (u.avatar || "🐱").split(" ")[0],
             name: isAccepted ? (u.nickname || t.name) : t.name,
             role: isMe ? "참여 · 나" : "함께 만남",
-            sub: `${isAccepted ? (u.department || "울산대") : getBroadCollege(u.department)} · ${t.displayTemp}°C`
+            sub: `${t.displayTemp}°C`
           });
         });
 
@@ -7369,7 +7417,7 @@
                     const apRawTemp = (DB.users[a.applicant_id] && DB.users[a.applicant_id].manner_temp !== undefined) ? resolveUserTempForTier(a.applicant_id) : apUser.manner_temp;
                     const apTier = getTierByTemp(apRawTemp);
                     const isApApproved = (a.status === "승인됨");
-                    const apDeptText = isApApproved ? `${apUser.department} · ${apUser.mbti}` : `${getBroadCollege(apUser.department)} · 수락 전 블라인드`;
+                    const apDeptText = isApApproved ? `${apUser.mbti || "MBTI 비공개"}` : "수락 전 블라인드";
                     const apAvatar = (apUser.avatar || "🐱").split(" ")[0];
                     return `
                       <div class="applicant-row" style="background:#F7F9F8; border-radius:var(--radius-card); padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
@@ -7423,7 +7471,7 @@
                   </span>
                   <div style="min-width:0; flex:1;">
                     <div style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary);">${escHtml(hostTier.name)} · ${hostTier.displayTemp}°C</div>
-                    <div style="font-size:var(--fs-sm); color:var(--text-secondary); margin-top:2px;">${escHtml(deptDisplay)} · ${escHtml(mbtiDisplay)} · 호평 ${authorSt.totalPraiseCnt}회</div>
+                    <div style="font-size:var(--fs-sm); color:var(--text-secondary); margin-top:2px;">${escHtml(mbtiDisplay)} · 호평 ${authorSt.totalPraiseCnt}회</div>
                   </div>
                 </div>
                 ${authorBadgesHtml ? `<div style="margin-bottom:10px; display:flex; gap:6px; flex-wrap:wrap;">${authorBadgesHtml}</div>` : ""}
@@ -9744,6 +9792,7 @@
                 <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                   ${escHtml(post.meet_time || '오늘')} · ${escHtml(post.location)} · 참여 ${totalMembers}명
                 </div>
+                ${renderChatAffiliationHtml(otherIds)}
               </div>
             </div>
             <div class="chat-header-actions" style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -10904,6 +10953,25 @@
 
           <!-- 설정 카드 (PC에서는 오른쪽 고정) -->
             <div class="pf-settings" style="background:#FFFFFF; border:1.5px solid #E5E8EB; border-radius:var(--radius-card); padding:16px 18px; margin-bottom:12px;">
+              ${(() => {
+                const vis = getProfileVisibility(user);
+                const row = (key, label, on) => `
+                  <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0;">
+                    <div style="min-width:0;">
+                      <div style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary);">${label}</div>
+                      <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">수락한 번개에서만 보여요</div>
+                    </div>
+                    <button type="button" class="map-v3-switch" role="switch" aria-checked="${on}" aria-label="${label}" onclick="toggleProfileVisibility('${key}')">
+                      <span class="map-v3-switch-track ${on ? 'on' : ''}"><span class="map-v3-switch-knob"></span></span>
+                    </button>
+                  </div>`;
+                return `
+                  <div style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); margin-bottom:6px;">공개 설정</div>
+                  ${row('show_college', '단과대 공개', vis.college)}
+                  ${row('show_department', '학과 공개', vis.department)}
+                  <div style="border-top:1.5px solid #E5E8EB; margin:10px 0 12px;"></div>
+                `;
+              })()}
               <div style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); margin-bottom:6px;">설정</div>
               <button type="button" class="tk-menu-row" style="padding:12px 4px; margin:0; border-bottom:1px solid #F2F4F3; border-radius:0;" onclick="toggleProfileSection('edit')">
                 <span style="font-size:var(--fs-md); font-weight:700;">프로필 정보 수정</span>
