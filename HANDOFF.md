@@ -48,3 +48,24 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
   - 상대 정보를 새로 보여주는 화면을 추가할 때는 서버 응답에서 수락 여부를 먼저 확인한 뒤 값을 내려줄 것
   - 학식 메뉴 이미지는 학교 페이지에 없음 (텍스트 표만 존재)
   - 이 세션 환경에서 학교 사이트 접속은 허용 목록 설정에 따라 막힐 수 있음
+
+### 2026-12-01 · Claude Code · 시간표 AI 스캔 보호장치(하네스)
+- 브랜치 / 커밋: `claude/elegant-allen-clx5og` → `main` 반영 (커밋 해시는 `git log` 참고)
+- 바꾼 파일과 주요 함수:
+  - `api/index.py`: `parse_timetable_image` 액션, `_tt_scan_gate`, `_tt_scan_finish`, `_tt_detect_image`, `_gemini_hedged`, `call_gemini_vision_json`(4개 모델 동시 호출 → 주 모델 1개 + 실패·지연 시에만 추가), `_sanitize_db_for_viewer`(`tt_scan_cache`는 응답에서 제외)
+  - `js/timetable.js`: `handleTimetableImageUpload` (분석 중 중복 요청 방지, 남은 횟수·캐시 안내 토스트) — `index.html`의 `timetable.js?v=20261201tt5`
+- 보호장치와 기본값 (환경변수로 조정 가능):
+  - 사용자당 하루 인식 3회 (`TT_SCAN_DAILY_LIMIT`), 전체 하루 200회 (`TT_SCAN_GLOBAL_DAILY`), 연속 요청 간격 30초 (`TT_SCAN_COOLDOWN_SEC`)
+  - 같은 이미지는 7일간 Gemini를 다시 부르지 않고 저장된 결과 사용 (횟수 차감 없음)
+  - 한도 초과 후 5회 이상 재시도하면 24시간 잠금
+  - 서버·네트워크 오류로 실패하면 사용자 횟수를 돌려주되, 하루 시도 상한(한도×3=9회)은 유지
+  - 이미지는 파일 헤더로 JPEG/PNG/WebP만 허용, 상한 약 1.5MB (이전 3MB)
+  - 긴급 차단: `TIMETABLE_SCAN_ENABLED=0`
+  - 관리자(role=admin)는 사용자 한도 면제, 전체 한도에는 포함
+- 저장 위치(스키마 변경 없음): 사용자 레코드 `tt_scan_day/count/attempts/last_at/limit_hits/lock_until/cache`, 최상위 `tt_scan_global`. 값이 없는 기존 가입자는 0으로 읽음.
+- 확인한 것: 가짜 Gemini로 입력 검증·캐시·쿨다운·일일 한도·잠금·환불·전체 한도·관리자 면제·긴급 차단·모델 호출 횟수 26개 항목 통과 (로컬 임시 DB)
+- 확인하지 못한 것:
+  - 실제 Gemini 호출과 실서비스(Supabase)에서의 저장·재읽기
+  - 여러 서버 인스턴스에서 동시에 요청이 올 때의 정확한 한도 (DB 읽기-수정-쓰기 방식이라 아주 짧은 시간의 동시 요청은 일부 통과할 수 있음 → 최종 방어선은 Google AI Studio/Cloud의 API 예산·할당량 상한)
+- 다음 작업자 주의점:
+  - `_gemini_race`(4개 모델 동시 호출)는 대화 주제 추천·AI 경찰 등 다른 기능에서 아직 쓰임. 같은 비용 문제가 있으므로 필요하면 `_gemini_hedged`로 바꿀 것.

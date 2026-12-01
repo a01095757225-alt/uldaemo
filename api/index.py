@@ -84,6 +84,131 @@ def _clear_rate_bucket(key: str):
     _AUTH_RATE_BUCKETS.pop(key, None)
 
 
+# ---- 시간표 AI 스캔 보호장치 (토큰 낭비·악용 방지) ----
+# 한도 값은 Vercel 환경변수로 조정할 수 있고, 기능 전체는 TIMETABLE_SCAN_ENABLED=0 으로 즉시 끌 수 있다.
+def _env_int(name: str, default: int) -> int:
+    try:
+        v = int(str(os.environ.get(name, "")).strip() or default)
+        return v if v >= 0 else default
+    except Exception:
+        return default
+
+
+_TT_SCAN_DAILY_LIMIT = _env_int("TT_SCAN_DAILY_LIMIT", 3)        # 사용자당 하루 인식 횟수
+_TT_SCAN_GLOBAL_DAILY = _env_int("TT_SCAN_GLOBAL_DAILY", 200)    # 전체 하루 인식 횟수
+_TT_SCAN_COOLDOWN_SEC = _env_int("TT_SCAN_COOLDOWN_SEC", 30)     # 연속 요청 간 최소 간격
+_TT_SCAN_MAX_B64 = 2_000_000                                     # base64 길이 상한 (약 1.5MB)
+_TT_SCAN_CACHE_MS = 7 * 24 * 3600 * 1000                         # 같은 이미지 결과 재사용 기간
+_TT_SCAN_LOCK_MS = 24 * 3600 * 1000                              # 한도 초과 반복 시 잠금 시간
+_TT_SCAN_LIMIT_HITS_LOCK = 5                                     # 한도 초과 후 이 횟수 이상 재시도하면 잠금
+_TT_INFLIGHT = set()                                             # 같은 인스턴스에서 동시에 처리 중인 사용자
+
+
+def _tt_scan_enabled() -> bool:
+    return os.environ.get("TIMETABLE_SCAN_ENABLED", "1").strip().lower() not in ("0", "false", "off", "no")
+
+
+def _kst_day() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600))
+
+
+def _tt_detect_image(raw_b64: str):
+    """base64 이미지의 실제 형식(JPEG/PNG/WebP)을 헤더로 확인한다. 아니면 (None, None)."""
+    try:
+        blob = base64.b64decode(raw_b64, validate=True)
+    except Exception:
+        return None, None
+    if blob[:3] == b"\xff\xd8\xff":
+        return "image/jpeg", blob
+    if blob[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png", blob
+    if blob[:4] == b"RIFF" and blob[8:12] == b"WEBP":
+        return "image/webp", blob
+    return None, None
+
+
+def _tt_scan_gate(db_obj: dict, actor_id: str, is_adm: bool, img_hash: str):
+    """Gemini를 부르기 전 관문. 같은 이미지 캐시 → 잠금 → 쿨다운 → 사용자 한도 → 전체 한도 순으로 검사하고,
+    통과하면 호출 횟수를 먼저 기록(예약)한 뒤 저장한다. 값이 없는 기존 가입자는 0으로 읽는다."""
+    now_ms = int(time.time() * 1000)
+    today = _kst_day()
+    actor = (db_obj.get("users") or {}).get(actor_id)
+    if not isinstance(actor, dict):
+        return {"status": "deny", "code": 401, "message": "유효하지 않은 세션입니다. 다시 로그인해주세요."}
+
+    if actor.get("tt_scan_day") != today:
+        actor["tt_scan_day"] = today
+        actor["tt_scan_count"] = 0
+        actor["tt_scan_attempts"] = 0
+        actor["tt_scan_limit_hits"] = 0
+    count = int(actor.get("tt_scan_count") or 0)
+    attempts = int(actor.get("tt_scan_attempts") or 0)
+    remaining_now = None if is_adm else max(0, _TT_SCAN_DAILY_LIMIT - count)
+
+    if not is_adm:
+        lock_until = int(actor.get("tt_scan_lock_until") or 0)
+        if lock_until > now_ms:
+            return {"status": "deny", "code": 429, "retry_after": max(1, (lock_until - now_ms) // 1000),
+                    "message": "반복 요청으로 AI 시간표 인식이 24시간 동안 제한됐어요. 시간표는 직접 입력할 수 있어요."}
+
+    cache = actor.get("tt_scan_cache")
+    if (isinstance(cache, dict) and cache.get("h") == img_hash and isinstance(cache.get("res"), dict)
+            and now_ms - int(cache.get("at") or 0) < _TT_SCAN_CACHE_MS):
+        return {"status": "cached", "result": cache["res"], "remaining": remaining_now}
+
+    if not is_adm:
+        elapsed = now_ms - int(actor.get("tt_scan_last_at") or 0)
+        if elapsed < _TT_SCAN_COOLDOWN_SEC * 1000:
+            wait_s = max(1, (_TT_SCAN_COOLDOWN_SEC * 1000 - elapsed + 999) // 1000)
+            return {"status": "deny", "code": 429, "retry_after": wait_s,
+                    "message": f"잠시 후 다시 시도해 주세요. ({wait_s}초 뒤)"}
+        if count >= _TT_SCAN_DAILY_LIMIT or attempts >= _TT_SCAN_DAILY_LIMIT * 3:
+            hits = int(actor.get("tt_scan_limit_hits") or 0) + 1
+            actor["tt_scan_limit_hits"] = hits
+            if hits >= _TT_SCAN_LIMIT_HITS_LOCK:
+                actor["tt_scan_lock_until"] = now_ms + _TT_SCAN_LOCK_MS
+            actor["updated_at"] = now_ms
+            save_cloud_db(db_obj, sync_users=True, sync_posts=False)
+            return {"status": "deny", "code": 429,
+                    "message": f"오늘 AI 시간표 인식 {_TT_SCAN_DAILY_LIMIT}회를 모두 썼어요. 직접 입력하거나 내일 다시 시도해 주세요."}
+
+    g = db_obj.get("tt_scan_global")
+    if not isinstance(g, dict) or g.get("day") != today:
+        g = {"day": today, "count": 0}
+        db_obj["tt_scan_global"] = g
+    if int(g.get("count") or 0) >= _TT_SCAN_GLOBAL_DAILY:
+        return {"status": "deny", "code": 503,
+                "message": "오늘 AI 시간표 인식 전체 한도에 도달했어요. 시간표는 직접 입력해 주세요."}
+
+    g["count"] = int(g.get("count") or 0) + 1
+    if not is_adm:
+        actor["tt_scan_count"] = count + 1
+        actor["tt_scan_attempts"] = attempts + 1
+        actor["tt_scan_last_at"] = now_ms
+    actor["updated_at"] = now_ms
+    if not save_cloud_db(db_obj, sync_users=True, sync_posts=False):
+        return {"status": "deny", "code": 503, "message": "일시적인 오류예요. 잠시 후 다시 시도해 주세요."}
+    return {"status": "ok", "today": today,
+            "remaining": None if is_adm else max(0, _TT_SCAN_DAILY_LIMIT - (count + 1))}
+
+
+def _tt_scan_finish(actor_id: str, today: str, is_adm: bool, refund: bool, cache_entry=None):
+    """Gemini 호출이 끝난 뒤 결과를 반영. 6초 가까이 지난 뒤이므로 DB를 새로 읽어 다른 변경을 덮어쓰지 않는다."""
+    try:
+        db2 = load_cloud_db(force=True)
+        u = ((db2 or {}).get("users") or {}).get(actor_id) if isinstance(db2, dict) else None
+        if not isinstance(u, dict):
+            return
+        if cache_entry is not None:
+            u["tt_scan_cache"] = cache_entry
+        if refund and not is_adm and u.get("tt_scan_day") == today:
+            u["tt_scan_count"] = max(0, int(u.get("tt_scan_count") or 0) - 1)
+        u["updated_at"] = int(time.time() * 1000)
+        save_cloud_db(db2, sync_users=True, sync_posts=False)
+    except Exception:
+        pass
+
+
 def _contains_contact_info(text: str) -> bool:
     t = str(text or "")
     tl = t.lower()
@@ -320,6 +445,7 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             su["show_college"] = _profile_flag(u, "show_college", True)
             su["show_department"] = _profile_flag(u, "show_department", False)
             su.pop("pw_hash", None)
+            su.pop("tt_scan_cache", None)  # 시간표 스캔 결과 캐시는 서버 내부용 (응답 크기 보호)
             safe_users[vid] = su
         else:
             alias = _mask_uid(uid_str, vid)
@@ -610,6 +736,60 @@ def _parse_json_loose(txt):
     return obj if isinstance(obj, dict) else None
 
 
+def _gemini_hedged(body_obj, validator=None, models=None, hedge_after=3.5, timeout_sec=6.5):
+    """주 모델 1개만 먼저 호출하고, 실패하거나 hedge_after초 안에 답이 없을 때만 다음 모델을 추가로 호출한다.
+    (_gemini_race는 모델 전부를 동시에 호출해 이미지 요청 1건이 최대 4배로 과금될 수 있었음)"""
+    from concurrent.futures import wait, FIRST_COMPLETED
+    cands = _gemini_endpoint_candidates(models or GEMINI_MODEL_CANDIDATES)
+    if not cands:
+        return None, "no_models"
+    errs = []
+    ex = ThreadPoolExecutor(max_workers=len(cands))
+    pending = {}
+    state_idx = [0]
+    deadline = time.time() + timeout_sec
+
+    def _launch():
+        i = state_idx[0]
+        if i >= len(cands):
+            return False
+        m, u = cands[i]
+        state_idx[0] = i + 1
+        pending[ex.submit(_gemini_one_call, m, u, body_obj, max(1.0, deadline - time.time()))] = m
+        return True
+
+    try:
+        _launch()
+        hedge_at = time.time() + hedge_after
+        while pending:
+            now = time.time()
+            if now >= deadline:
+                errs.append("timeout")
+                break
+            wait_for = deadline - now
+            if state_idx[0] < len(cands):
+                wait_for = min(wait_for, max(0.05, hedge_at - now))
+            done, _ = wait(list(pending.keys()), timeout=wait_for, return_when=FIRST_COMPLETED)
+            for fut in done:
+                m_name = pending.pop(fut)
+                txt, err = fut.result()
+                if txt:
+                    val = txt if validator is None else validator(txt)
+                    if val is not None:
+                        return val, ""
+                    errs.append(f"{m_name}:invalid_output")
+                else:
+                    errs.append(err)
+                if _launch():  # 실패했으니 다음 모델을 바로 시도
+                    hedge_at = time.time() + hedge_after
+            if not done and time.time() >= hedge_at:  # 응답이 느리면 다음 모델을 추가로 시도
+                if _launch():
+                    hedge_at = time.time() + hedge_after
+        return None, " | ".join(errs)[:360]
+    finally:
+        ex.shutdown(wait=False)
+
+
 def call_gemini_vision_json(prompt: str, image_b64: str, mime_type: str = "image/jpeg"):
     if not GEMINI_API_KEY or not image_b64:
         return None, "missing_key"
@@ -623,12 +803,11 @@ def call_gemini_vision_json(prompt: str, image_b64: str, mime_type: str = "image
         }],
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.05},
     }
-    return _gemini_race(
+    return _gemini_hedged(
         body,
         validator=_parse_json_loose,
         timeout_sec=6.5,
-        models=["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.8-flash-lite", "gemini-flash-lite-latest"],
-        prefer_non_lite=True,
+        models=["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.8-flash-lite"],
     )
 
 
@@ -3171,20 +3350,40 @@ class handler(BaseHTTPRequestHandler):
             db_obj, actor_id, is_adm = _require_auth()
             if not db_obj:
                 return
+            if not _tt_scan_enabled():
+                self._send_json(503, {"ok": False, "message": "AI 시간표 인식은 지금 점검 중이에요. 시간표는 직접 입력해 주세요."})
+                return
             if not GEMINI_API_KEY:
                 self._send_json(503, {"ok": False, "message": "AI 시간표 인식 기능이 아직 준비되지 않았어요."})
                 return
             raw_img = str(data.get("image_base64") or "").strip()
-            mime = str(data.get("mime_type") or "image/jpeg").strip().lower()
-            if mime not in ("image/jpeg", "image/jpg", "image/png", "image/webp"):
-                mime = "image/jpeg"
-            if mime == "image/jpg":
-                mime = "image/jpeg"
             if "," in raw_img and raw_img.startswith("data:"):
-                raw_img = raw_img.split(",", 1)[1].strip()
-            if not raw_img or len(raw_img) > 4_000_000:
-                self._send_json(400, {"ok": False, "message": "이미지 크기를 확인해주세요. (최대 3MB 이하)"})
+                raw_img = raw_img.split(",", 1)[1]
+            raw_img = re.sub(r"\s+", "", raw_img)
+            if not raw_img or len(raw_img) > _TT_SCAN_MAX_B64:
+                self._send_json(400, {"ok": False, "message": "이미지 크기를 확인해주세요. (최대 1.5MB 이하)"})
                 return
+            # 클라이언트가 보낸 mime_type은 믿지 않고 파일 헤더로 실제 형식을 확인
+            mime, img_blob = _tt_detect_image(raw_img)
+            if not mime:
+                self._send_json(400, {"ok": False, "message": "JPG, PNG, WebP 이미지만 올릴 수 있어요."})
+                return
+            if actor_id in _TT_INFLIGHT:
+                self._send_json(429, {"ok": False, "message": "이전 시간표를 아직 분석 중이에요. 잠시만 기다려 주세요."})
+                return
+            scan_hash = hashlib.sha256(img_blob).hexdigest()
+            gate = _tt_scan_gate(db_obj, actor_id, is_adm, scan_hash)
+            if gate["status"] == "cached":
+                self._send_json(200, dict(gate["result"], ok=True, cached=True, scan_remaining=gate["remaining"]))
+                return
+            if gate["status"] == "deny":
+                deny_body = {"ok": False, "message": gate["message"]}
+                if gate.get("retry_after"):
+                    deny_body["retry_after"] = gate["retry_after"]
+                self._send_json(gate["code"], deny_body)
+                return
+            scan_day = gate["today"]
+            scan_remaining = gate["remaining"]
 
             tt_prompt = (
                 "너는 한국 대학교 에브리타임(Everytime) 시간표 스크린샷을 30분 단위로 정밀 판독하는 시각 OCR 전문가야.\n"
@@ -3211,8 +3410,14 @@ class handler(BaseHTTPRequestHandler):
                 "}\n"
                 "6) 시간표가 전혀 보이지 않으면 {\"courses\": []}를 반환해."
             )
-            parsed, err_detail = call_gemini_vision_json(tt_prompt, raw_img, mime)
+            _TT_INFLIGHT.add(actor_id)
+            try:
+                parsed, err_detail = call_gemini_vision_json(tt_prompt, raw_img, mime)
+            finally:
+                _TT_INFLIGHT.discard(actor_id)
             if not isinstance(parsed, dict):
+                # 서버·네트워크 오류로 아예 못 읽은 경우에만 사용자 횟수를 돌려준다 (이미지 문제로 인한 실패는 차감 유지)
+                _tt_scan_finish(actor_id, scan_day, is_adm, refund=("invalid_output" not in err_detail))
                 hint_msg = "시간표 사진을 읽지 못했어요. 글자가 잘 보이는 캡처로 다시 시도해 주세요."
                 if "401" in err_detail or "403" in err_detail or "API_KEY_INVALID" in err_detail or "API key not valid" in err_detail:
                     hint_msg = "Gemini API 키 인증에 실패했어요. Vercel의 GEMINI_API_KEY 값을 다시 확인해 주세요."
@@ -3244,7 +3449,7 @@ class handler(BaseHTTPRequestHandler):
             courses_list = parsed.get("courses") if isinstance(parsed.get("courses"), list) else None
             if courses_list is not None:
                 day_sets = {d: set() for d in valid_days}
-                for item in courses_list:
+                for item in courses_list[:80]:
                     if not isinstance(item, dict):
                         continue
                     d = str(item.get("day") or "").strip()[:1]
@@ -3298,13 +3503,18 @@ class handler(BaseHTTPRequestHandler):
                         if nm:
                             clean_names[k] = nm
 
-            self._send_json(200, {
-                "ok": True,
+            scan_result = {
                 "timetable": clean_tt,
                 "timetable_names": clean_names,
                 "timetable_blocks": clean_blocks,
                 "count": total_slots,
-            })
+            }
+            # 수업이 하나라도 인식된 결과만 같은 이미지 재요청용으로 저장 (빈 결과는 저장하지 않음)
+            _tt_scan_finish(
+                actor_id, scan_day, is_adm, refund=False,
+                cache_entry=({"h": scan_hash, "at": int(time.time() * 1000), "res": scan_result} if total_slots > 0 else None),
+            )
+            self._send_json(200, dict(scan_result, ok=True, scan_remaining=scan_remaining))
             return
 
         if action == "ai_icebreaker":

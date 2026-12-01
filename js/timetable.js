@@ -668,6 +668,7 @@ function refineTimetableBlocksWithPixelHeights(canvas, blocks) {
 async function handleTimetableImageUpload(inputEl) {
   const file = inputEl && inputEl.files && inputEl.files[0];
   if (!file) return;
+  if (state._tt_ai_loading) return; // 분석 중 중복 요청 방지
   if (!String(file.type || "").startsWith("image/")) {
     return showToast("이미지 파일(JPG, PNG 등)만 업로드할 수 있어요.");
   }
@@ -708,7 +709,10 @@ async function handleTimetableImageUpload(inputEl) {
     state._tt_sheet = null;
     state.timetable_tab = "edit";
     render();
-    showToast(`AI가 수업 ${state._tt_blocks_draft.length}개를 자동으로 채웠어요! 확인 후 [시간표 저장]을 눌러주세요.`);
+    const remainTxt = (typeof data.scan_remaining === "number") ? ` (오늘 남은 인식 ${data.scan_remaining}회)` : "";
+    showToast(data.cached
+      ? "같은 사진이라 저장된 결과를 바로 불러왔어요! 확인 후 [시간표 저장]을 눌러주세요."
+      : `AI가 수업 ${state._tt_blocks_draft.length}개를 자동으로 채웠어요! 확인 후 [시간표 저장]을 눌러주세요.${remainTxt}`);
   } catch (e) {
     state._tt_ai_loading = false;
     render();
