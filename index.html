@@ -10269,7 +10269,8 @@
           const val = String(el.value || "");
           const hasContact = (typeof checkContactLeak === "function" && checkContactLeak(val))
             || /01[016789][-\s.]?\d{2,4}/.test(val)
-            || /(카톡|카카오톡|인스타|인스타그램|페북|라인|디엠|dm)\s*[:：]?\s*[a-zA-Z0-9._@]{2,}/i.test(val);
+            || /(카톡|카카오톡|인스타|인스타그램|페북|라인|디엠|dm)\s*[:：]?\s*[a-zA-Z0-9._@]{2,}/i.test(val)
+            || /번호/.test(val);
           warnEl.style.display = hasContact ? "flex" : "none";
         }
       }
@@ -10310,7 +10311,7 @@
         return;
       }
 
-      const banned = ["카톡", "카카오", "카카오톡", "톡디", "전번", "전화번호", "폰번", "연락처", "010-", "오픈채팅", "옵챗", "인스타", "디엠", "라인", "디스코드", "텔레그램", "텔그", "페북", "kakao", "insta", "discord", "telegram"];
+      const banned = ["카톡", "카카오", "카카오톡", "톡디", "전번", "전화번호", "폰번", "번호", "연락처", "010-", "오픈채팅", "옵챗", "인스타", "디엠", "라인", "디스코드", "텔레그램", "텔그", "페북", "kakao", "insta", "discord", "telegram"];
       const phoneRe = /(?:01[016789]|공일공)[\s.\-]*\d{3,4}[\s.\-]*\d{4}/;
       const emailRe = /[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/;
       const snsHandleRe = /(?:^|\s)@[a-zA-Z0-9_.]{3,30}\b|(?:ig|id|카톡|인스타)\s*[:=]\s*[a-zA-Z0-9_.]{3,30}/i;
