@@ -736,7 +736,7 @@ def _parse_json_loose(txt):
     return obj if isinstance(obj, dict) else None
 
 
-def _gemini_hedged(body_obj, validator=None, models=None, hedge_after=3.5, timeout_sec=6.5):
+def _gemini_hedged(body_obj, validator=None, models=None, hedge_after=2.5, timeout_sec=6.5, prefer_non_lite=True):
     """주 모델 1개만 먼저 호출하고, 실패하거나 hedge_after초 안에 답이 없을 때만 다음 모델을 추가로 호출한다.
     (_gemini_race는 모델 전부를 동시에 호출해 이미지 요청 1건이 최대 4배로 과금될 수 있었음)"""
     from concurrent.futures import wait, FIRST_COMPLETED
@@ -747,6 +747,7 @@ def _gemini_hedged(body_obj, validator=None, models=None, hedge_after=3.5, timeo
     ex = ThreadPoolExecutor(max_workers=len(cands))
     pending = {}
     state_idx = [0]
+    lite_fallback = None
     deadline = time.time() + timeout_sec
 
     def _launch():
@@ -776,15 +777,23 @@ def _gemini_hedged(body_obj, validator=None, models=None, hedge_after=3.5, timeo
                 if txt:
                     val = txt if validator is None else validator(txt)
                     if val is not None:
+                        # 정확도가 더 높은 일반 모델이 아직 진행 중이고 시간이 남아 있으면, lite 결과는 보관만 하고 기다린다
+                        non_lite_pending = any("lite" not in n for n in pending.values())
+                        if prefer_non_lite and "lite" in m_name and non_lite_pending and (deadline - time.time()) > 1.2:
+                            if lite_fallback is None:
+                                lite_fallback = val
+                            continue
                         return val, ""
                     errs.append(f"{m_name}:invalid_output")
                 else:
                     errs.append(err)
-                if _launch():  # 실패했으니 다음 모델을 바로 시도
+                if lite_fallback is None and _launch():  # 실패했으니 다음 모델을 바로 시도 (보관한 결과가 있으면 추가 호출 안 함)
                     hedge_at = time.time() + hedge_after
-            if not done and time.time() >= hedge_at:  # 응답이 느리면 다음 모델을 추가로 시도
+            if not done and lite_fallback is None and time.time() >= hedge_at:  # 응답이 느리면 다음 모델을 추가로 시도
                 if _launch():
                     hedge_at = time.time() + hedge_after
+        if lite_fallback is not None:  # 일반 모델이 시간 안에 못 끝났으면 보관해 둔 lite 결과를 사용
+            return lite_fallback, ""
         return None, " | ".join(errs)[:360]
     finally:
         ex.shutdown(wait=False)
@@ -807,7 +816,7 @@ def call_gemini_vision_json(prompt: str, image_b64: str, mime_type: str = "image
         body,
         validator=_parse_json_loose,
         timeout_sec=6.5,
-        models=["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.8-flash-lite"],
+        models=["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-flash-latest"],  # 두 번째는 빠른 lite (느린 모델이 시간을 다 쓰는 상황 대비)
     )
 
 
