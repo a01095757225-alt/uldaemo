@@ -2674,6 +2674,69 @@ class handler(BaseHTTPRequestHandler):
                     if isinstance(item, dict) and str(item.get("message_id")) == str(msg_id):
                         item["status"] = "resolved"
                         item["resolved_at"] = now_ms
+            elif sub == "create_test_chat_room":
+                import datetime
+                kst = datetime.timezone(datetime.timedelta(hours=9))
+                meet_dt = datetime.datetime.now(kst) + datetime.timedelta(hours=2)
+                test_uid = "TEST_MATE_01"
+                users_map = db_obj.setdefault("users", {})
+                if not isinstance(users_map.get(test_uid), dict):
+                    users_map[test_uid] = {
+                        "student_id": test_uid,
+                        "nickname": "테스트 메이트",
+                        "avatar": "🐻",
+                        "department": "IT융합학부",
+                        "mbti": "ENFP",
+                        "manner_temp": 37.8,
+                        "is_verified": True,
+                        "is_test_account": True,
+                        "created_at": now_ms,
+                        "updated_at": now_ms,
+                    }
+                test_post = {
+                    "id": now_ms,
+                    "author_id": actor_id,
+                    "title": str(data.get("title") or "채팅 테스트용 번개 방 ⚡")[:40],
+                    "category": "🍚 밥약",
+                    "meet_date": meet_dt.strftime("%Y-%m-%d"),
+                    "meet_time": meet_dt.strftime("%H:%M"),
+                    "location": "제2학생회관(22호관)",
+                    "max_participants": 4,
+                    "meeting_style": "가볍게 소통해요",
+                    "is_official": False,
+                    "is_boosted": False,
+                    "boosted_at": None,
+                    "status": "모집중",
+                    "created_at": now_ms,
+                    "updated_at": now_ms,
+                }
+                db_obj.setdefault("posts", []).insert(0, test_post)
+                db_obj.setdefault("applications", []).append({
+                    "id": now_ms + 1,
+                    "post_id": now_ms,
+                    "applicant_id": test_uid,
+                    "status": "승인됨",
+                    "updated_at": now_ms,
+                })
+                db_obj.setdefault("messages", []).append({
+                    "id": now_ms + 2,
+                    "post_id": now_ms,
+                    "sender_id": test_uid,
+                    "text": "안녕하세요! 채팅 테스트 방이에요. 메시지 전송, 답장, 공감 리액션, 도착했어요 체크인, 연락처 차단 등을 편하게 테스트해보세요 😊",
+                    "created_at": datetime.datetime.now(kst).strftime("%H:%M"),
+                    "is_read": 0,
+                    "reactions": {},
+                })
+                db_obj.setdefault("admin_audit_logs", []).append({
+                    "id": now_ms,
+                    "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "admin_alias": _mask_uid(actor_id),
+                    "action": "admin_create_test_chat_room",
+                    "target_alias": test_uid,
+                })
+                db_obj["admin_audit_logs"] = db_obj["admin_audit_logs"][-200:]
+                _finish_mutation(db_obj, actor_id, is_adm, extra={"post_id": now_ms}, sync_users=True, sync_posts=True)
+                return
             else:
                 self._send_json(400, {"ok": False, "message": "지원하지 않는 관리자 동작입니다."})
                 return
