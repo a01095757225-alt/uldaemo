@@ -106,3 +106,20 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
 - 확인한 것: 현재 앱은 이미 포인터 틱 바운스, 진동(navigator.vibrate), 컨페티, reduced-motion, 결과 카드의 "다시 돌리기 / 이 메뉴로 밥약 열기"(openMeetupFromRouletteMenu가 제목·카테고리·장소 자동 입력)를 갖고 있음 → 시안은 이 동작들을 유지하는 전제.
 - 시안의 한계: 폰트는 Pretendard 대신 Noto Sans KR로 대체, 휠 아이콘·하단 탭바는 생략(앱의 SVG 아이콘 세트 사용 예정). 투표 5명 이상 공개 규칙은 유지. 검색에서 Dribbble/Behance 시각 레퍼런스는 못 찾아 패턴 중심 참고(링크는 개요 페이지에 있음).
 - 다음 작업자 주의점: 선택지 글에 word-break: keep-all 필요(시안은 의미 단위로 직접 줄바꿈). 밸런스게임 결과 퍼센트 화면(B3)은 현재 앱에 없는 신규 화면이라 데이터(참여 인원/선택 수) 확인 필요.
+
+
+### 2026-12-02 · 안티그래비티 · 통합 약관·정책 센터(4탭) 및 하단 법적 고지 푸터 구축
+- 브랜치 / 커밋: `main` 직접 반영 (같은 커밋에 본 기록 포함)
+- 바꾼 파일과 주요 함수:
+  - `policy.html` (신규): `switchPolicyTab`, `openCookieSettingsModal`, `clearOptionalCacheNow`, `saveCookiePrefs` — 4탭(`개인정보처리방침` · `서비스 이용약관` · `쿠키 및 저장소 정책` · `위치기반 서비스 약관`) 통합 정책 센터 및 쿠키·로컬 캐시 설정 모달
+  - `privacy.html`, `terms.html`: 기존 미추적 단일 파일을 `/policy.html?tab=privacy|terms` 리다이렉트 진입점으로 정리하고 Git 추적에 포함
+  - `vercel.json`: `policy.html`, `privacy.html`, `terms.html` 정적 빌드 등록 및 `/(policy|privacy|terms|cookies|location)(\.html)?` 라우팅 추가 (기존에 Vercel catch-all로 `index.html`에 흡수되던 문제 해결)
+  - `index.html`: `renderAppLegalFooterHtml` 신설(홈·광장·마이 하단 및 로그인 화면 하단 법적 고지 바), `renderPolicyModalHtml` 4탭 확장, `writeDbCache`(`uldaemo_cookie_prefs.optionalCache === false` 존중), 프로필 `개인정보 · 차단 · 회원 탈퇴` 시트에 4종 정책 버튼 및 `/policy` 링크 연결 (`styles.css?v=20261202policy1`)
+  - `css/styles.css`: `.ud-legal-footer` 반응형 하단 푸터 스타일 추가
+- 한 일:
+  - 최신 기능(단과대·학과 공개 범위 설정, 시간표 이미지 AI 분석 7일 해시 캐시·원본 미보관, 대화방 도착 반경 `O/X` 비좌표 인증, 신고 스냅샷 AI 판독)을 반영해 4대 정책 문서를 정비하고, 쿠키·편의 캐시 설정 변경 모달과 앱 공통 하단 법적 고지 푸터를 구축함
+- 확인한 것 / 확인하지 못한 것:
+  - 확인한 것: `vercel.json` JSON 유효성, 실서비스 배포 후 `/policy?tab=cookies` 및 메인 화면 하단 푸터 렌더링 검증 예정
+  - 확인하지 못한 것: 모바일 Safari 프라이빗 브라우징 환경에서 `localStorage` 차단 시 쿠키 모달 토스트 외 별도 예외 동작
+- 다음 작업자 주의점:
+  - 로컬 스토리지에 새 편의 캐시 키를 추가할 경우 `policy.html`의 저장소 안내 표 및 `clearOptionalCacheNow()` 정리 대상 키 목록도 함께 맞춰 줄 것

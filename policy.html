@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>서비스 약관 및 개인정보 보호 정책 - 울대모</title>
+  <meta name="theme-color" content="#287D62" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #F7F9F8;
+      color: #191F28;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 44px 20px 80px;
+    }
+    .top-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #EEF8F3;
+      color: #287D62;
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 6px 13px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .page-title {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      margin: 0 0 8px;
+      color: #191F28;
+    }
+    .page-meta {
+      font-size: 13.5px;
+      color: #6B7684;
+      margin: 0 0 14px;
+    }
+    .back-home {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #287D62;
+      text-decoration: none;
+      margin-bottom: 24px;
+    }
+    .back-home:hover { text-decoration: underline; }
+
+    /* 4-Tab Pill Bar */
+    .policy-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: #FFFFFF;
+      border: 1px solid #E5E8EB;
+      border-radius: 18px;
+      padding: 6px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 10px rgba(25, 31, 40, 0.03);
+    }
+    .policy-tab-btn {
+      min-height: 44px;
+      border: none;
+      border-radius: 13px;
+      background: transparent;
+      color: #4E5968;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+    .policy-tab-btn:hover {
+      background: #F2F4F3;
+      color: #191F28;
+    }
+    .policy-tab-btn.active {
+      background: #287D62;
+      color: #FFFFFF;
+      font-weight: 800;
+      box-shadow: 0 3px 10px rgba(40, 125, 98, 0.22);
+    }
+
+    /* Main Policy Card */
+    .policy-card {
+      background: #FFFFFF;
+      border: 1px solid #E5E8EB;
+      border-radius: 24px;
+      padding: 34px 32px;
+      box-shadow: 0 4px 20px rgba(25, 31, 40, 0.03);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 20px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid #F2F4F3;
+    }
+    .card-head h2 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #191F28;
+    }
+    .card-head p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #6B7684;
+    }
+    .cookie-manage-btn {
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: #287D62;
+      color: #FFFFFF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(40, 125, 98, 0.2);
+    }
+    .cookie-manage-btn:hover { background: #1F6A52; }
+
+    .sec-title {
+      font-size: 16.5px;
+      font-weight: 800;
+      color: #191F28;
+      margin: 26px 0 8px;
+    }
+    .sec-title:first-of-type { margin-top: 6px; }
+    .policy-section p, .policy-section li {
+      font-size: 14px;
+      color: #333D4B;
+      margin: 6px 0;
+    }
+    .policy-section ul {
+      padding-left: 20px;
+      margin: 8px 0 16px;
+    }
+    .callout-mint {
+      background: #EEF8F3;
+      border: 1px solid #C5E6D6;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: #1E6B52;
+      font-weight: 600;
+      margin: 14px 0 18px;
+    }
+    .callout-warn {
+      background: #FFF8F8;
+      border: 1px solid #FECACA;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      color: #B91C1C;
+      font-weight: 600;
+      margin: 14px 0 18px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 12px 0 18px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      border: 1px solid #E5E8EB;
+      padding: 11px 13px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #F7F9F8;
+      font-weight: 800;
+      color: #191F28;
+      white-space: nowrap;
+    }
+    code {
+      background: #F2F4F3;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: #1F6A52;
+      font-weight: 700;
+    }
+
+    /* Bottom Legal Footer Bar */
+    .legal-footer {
+      background: #FFFFFF;
+      border-top: 1px solid #E5E8EB;
+      padding: 20px 24px 26px;
+    }
+    .legal-footer-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .lf-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .lf-links {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .lf-links a, .lf-links button {
+      border: none;
+      background: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 13px;
+      color: #4E5968;
+      text-decoration: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .lf-links a:hover, .lf-links button:hover { color: #191F28; text-decoration: underline; }
+    .lf-links .lf-strong {
+      color: #191F28;
+      font-weight: 800;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .lf-links .lf-cookie-btn {
+      color: #287D62;
+      font-weight: 700;
+    }
+    .lf-sep { color: #D1D6DB; font-size: 11px; }
+    .lf-right-meta {
+      font-size: 12.5px;
+      color: #6B7684;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lf-right-meta a {
+      color: #6B7684;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .lf-right-meta a:hover { color: #191F28; text-decoration: underline; }
+    .lf-copy {
+      font-size: 12px;
+      color: #8B95A1;
+    }
+
+    /* Cookie Modal */
+    .cookie-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 31, 40, 0.52);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    .cookie-modal-backdrop.open { display: flex; }
+    .cookie-modal {
+      width: 100%;
+      max-width: 440px;
+      background: #FFFFFF;
+      border-radius: 22px;
+      padding: 24px 22px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22);
+    }
+    .cm-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #F7F9F8;
+      margin-bottom: 10px;
+    }
+    .cm-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      background: #191F28;
+      color: #FFFFFF;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 11px 18px;
+      border-radius: 999px;
+      display: none;
+      z-index: 10001;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    @media (max-width: 680px) {
+      .page-wrap { padding: 28px 14px 56px; }
+      .page-title { font-size: 24px; }
+      .policy-tabs { grid-template-columns: repeat(2, 1fr); }
+      .policy-card { padding: 22px 18px; border-radius: 20px; }
+      .card-head h2 { font-size: 19px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="top-badge">울대모 약관 및 정책 센터</div>
+    <h1 class="page-title">서비스 약관 및 개인정보 보호 정책</h1>
+    <p class="page-meta">
+      시행일자: 2026년 11월 20일 (2026년 12월 02일 개정: 시간표 이미지 AI 분석 · 현장 반경 도착 인증 · 신고 스냅샷 판독 반영) · 울산대학교 캠퍼스 안심 번개 매칭 서비스 울대모
+    </p>
+    <a class="back-home" href="/">← 홈으로 돌아가기</a>
+
+    <nav class="policy-tabs" aria-label="약관 및 정책 탭">
+      <button type="button" class="policy-tab-btn" data-tab="privacy" onclick="switchPolicyTab('privacy')">개인정보처리방침</button>
+      <button type="button" class="policy-tab-btn" data-tab="terms" onclick="switchPolicyTab('terms')">서비스 이용약관</button>
+      <button type="button" class="policy-tab-btn" data-tab="cookies" onclick="switchPolicyTab('cookies')">쿠키 및 저장소 정책</button>
+      <button type="button" class="policy-tab-btn" data-tab="location" onclick="switchPolicyTab('location')">위치기반 서비스 약관</button>
+    </nav>
+
+    <!-- 1. 개인정보처리방침 -->
+    <section id="sec-privacy" class="policy-card policy-section" style="display:none;">
+      <div class="card-head">
+        <div>
+          <h2>개인정보처리방침 (Privacy Policy)</h2>
+          <p>울대모가 수집하는 최소한의 개인정보 항목, 블라인드 보호 원칙 및 즉시 파기 절차를 안내합니다.</p>
+        </div>
+      </div>
+
+      <div class="callout-mint">
+        울대모는 <strong>만 19세 이상 울산대학교 재학생</strong>을 위한 캠퍼스 안심 번개 플랫폼입니다. 방장이 참여를 수락하기 전까지 상세 소속과 성향을 블라인드 처리하며, 사용자의 실제 전화번호·이메일 주소·학번을 타 학우에게 절대 평문으로 공개하지 않습니다.
+      </div>
+
+      <h3 class="sec-title">1. 수집하는 개인정보 항목 및 이용 목적</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>구분</th>
+              <th>수집 항목</th>
+              <th>수집 및 이용 목적</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>필수 항목</strong></td>
+              <td>본인 확인 이메일(울산대 웹메일·개인 이메일), 학번, 비밀번호(<code>SHA-256</code> 단방향 해시), 블라인드 닉네임, 소속 단과대·학과, 성별, 만 19세 이상 확인 여부</td>
+              <td>재학생 본인 인증, 회원 식별 및 로그인 유지, 블라인드 번개 매칭, 노쇼·비매너 누적 제재 및 부정 이용 방지</td>
+            </tr>
+            <tr>
+              <td><strong>선택 항목</strong></td>
+              <td>MBTI, 한줄 자기소개, 관심 카테고리, 주간 강의 시간표(과목명·시간대), 프로필 아바타 이모지, 단과대·학과 공개 범위 설정(<code>show_college</code>, <code>show_department</code>)</td>
+              <td>공강 시간대 메이트 추천, 관심 카테고리 새 번개 알림, 방장 수락 후 참여자 간 제한적 프로필 표시(기본값: 단과대 공개 · 학과 비공개)</td>
+            </tr>
+            <tr>
+              <td><strong>시간표 이미지 분석</strong></td>
+              <td>사용자가 직접 업로드한 시간표 캡처 이미지 (일시 처리 후 원본 미보관)</td>
+              <td>Google Gemini Vision API를 통해 수업 요일·시간 블록만 추출하며, 원본 이미지는 DB에 영구 저장하지 않습니다. 중복 호출 방지를 위해 이미지 해시 기반 분석 결과만 최대 7일간 임시 캐시됩니다.</td>
+            </tr>
+            <tr>
+              <td><strong>신고 검토 기록</strong></td>
+              <td>비매너·연락처 유도 신고 접수 시 해당 대화방 최근 메시지(최대 8줄) 또는 게시글 스냅샷, 현장 반경 도착 여부(<code>O/X</code>)</td>
+              <td>허위·보복 신고로 인한 억울한 제재를 방지하기 위한 AI 1차 위반 판독 및 운영진 사실관계 확인</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="sec-title">2. 개인정보의 보유 및 이용 기간 (즉시 파기 원칙)</h3>
+      <ul>
+        <li><strong>회원 탈퇴 시 즉시 영구 삭제:</strong> 앱 내 <code>[내 정보] → [개인정보 · 차단 · 회원 탈퇴]</code>에서 탈퇴를 완료하면 계정 정보, 프로필, 개설 번개, 신청 내역, 시간표 데이터는 데이터베이스에서 즉시 영구 파기됩니다.</li>
+        <li>단, 중대한 약관 위반 또는 누적 3회 이상 확정 신고로 이용 정지 처분을 받은 계정의 식별 해시는 악의적 재가입 방지를 위해 정지일로부터 최대 90일간 보관 후 파기할 수 있습니다.</li>
+        <li>안심 대화방 메시지는 모임 일시로부터 24시간 경과 후 일반 대화 목록에서 자동 아카이브·비노출 처리됩니다.</li>
+      </ul>
+
+      <h3 class="sec-title">3. 개인정보의 제3자 제공 및 처리 위탁</h3>
+      <p>울대모는 이용자의 개인정보를 외부에 판매하거나 무단 제공하지 않으며, 서비스 운영을 위해 아래 인프라만 위탁 이용합니다.</p>
+      <ul>
+        <li><strong>Supabase Inc.:</strong> 회원 계정 및 번개 매칭 데이터베이스 암호화 저장</li>
+        <li><strong>Vercel Inc.:</strong> 웹·서버리스 API 호스팅 및 HTTPS 보안 전송</li>
+        <li><strong>Google LLC (Gemini API):</strong> 시간표 이미지 수업 시간 추출 및 신고 스냅샷 정책 위반 보조 판독</li>
+        <li><strong>Resend / Google SMTP:</strong> 가입·비밀번호 재설정용 6자리 인증번호(OTP) 이메일 발송</li>
+      </ul>
+
+      <h3 class="sec-title">4. 이용자의 권리 및 행사 방법</h3>
+      <ul>
+        <li><strong>소속 공개 범위 제어:</strong> <code>[내 정보] → [공개 설정]</code>에서 수락된 상대에게 단과대·학과를 보여줄지 언제든 직접 켜고 끌 수 있습니다.</li>
+        <li><strong>열람·수정·삭제:</strong> <code>[내 정보]</code>에서 프로필 수정, 시간표 초기화, 차단 관리, 회원 탈퇴를 즉시 실행할 수 있습니다.</li>
+        <li><strong>개인정보 보호 문의처:</strong> 울대모 운영팀 (<a href="mailto:uldaemo.official@gmail.com" style="color:#287D62; font-weight:700;">uldaemo.official@gmail.com</a>)</li>
+      </ul>
+    </section>
+
+    <!-- 2. 서비스 이용약관 -->
+    <section id="sec-terms" class="policy-card policy-section" style="display:none;">
+      <div class="card-head">
+        <div>
+          <h2>서비스 이용약관 (Terms of Service)</h2>
+          <p>울산대학교 학우들의 안전하고 매너 있는 캠퍼스 번개 모임을 위한 이용 기준을 안내합니다.</p>
+        </div>
+      </div>
+
+      <div class="callout-warn">
+        <strong>[비매너·불건전 행위 무관용 원칙]</strong> 욕설·비하·성적 불쾌감 유발, 외부 연락처 강요, 상업·종교 포교, 고의적 노쇼 행위는 적발 및 확정 신고 3회 누적 시 계정이 즉시 정지됩니다.
+      </div>
+
+      <h3 class="sec-title">제1조 (목적 및 서비스 범위)</h3>
+      <p>본 약관은 울대모가 제공하는 캠퍼스 번개 모집·신청, 공강 시간표 매칭, 인앱 안심 채팅, 캠퍼스 광장(밸런스 투표·룰렛·한줄 이야기) 및 부가 정보(학식·공지·주변 지도) 이용과 관련한 권리·의무를 규정합니다.</p>
+
+      <h3 class="sec-title">제2조 (가입 자격 및 계정 관리)</h3>
+      <ul>
+        <li>본 서비스는 <strong>만 19세 이상</strong>이며 본인 이메일 OTP 인증과 학번 등록을 완료한 울산대학교 구성원만 이용할 수 있습니다.</li>
+        <li>실명 노출 방지를 위해 실명형 닉네임 사용이 제한되며, 타인의 학번·이메일 도용 시 사전 통보 없이 이용이 정지됩니다.</li>
+      </ul>
+
+      <h3 class="sec-title">제3조 (인앱 안심 채팅 및 외부 연락처 차단)</h3>
+      <ul>
+        <li>방장이 신청을 수락한 참여자 간에만 인앱 대화방이 열립니다.</li>
+        <li>사생활 보호를 위해 대화방 및 후기에서 전화번호, 카카오톡 ID, 오픈채팅 링크, 인스타그램·SNS 계정, 연락처 요구 표현은 클라이언트·서버 이중 필터로 자동 차단됩니다.</li>
+      </ul>
+
+      <h3 class="sec-title">제4조 (공정한 신고 검증 및 노쇼 방지 규칙)</h3>
+      <ul>
+        <li><strong>노쇼 판정:</strong> 약속 장소 반경 도착 인증 기록 및 참여자 교차 검증을 통해 판정하며, 현장에 정상 도착한 기록이 있는 학우에 대한 허위 노쇼 신고는 자동 기각됩니다.</li>
+        <li><strong>채팅·게시글 신고:</strong> 서버가 수집한 대화·게시글 스냅샷을 AI 및 운영진이 검토하여 명백한 위반 시에만 매너온도 차감(<code>-3.0°C</code>) 및 제재가 확정됩니다.</li>
+        <li>반복적으로 허위 신고를 접수하는 계정은 신고 기능이 제한될 수 있습니다.</li>
+      </ul>
+
+      <h3 class="sec-title">제5조 (면책 및 참고 정보 안내)</h3>
+      <ul>
+        <li>서비스 내 학식 식단, 교내 공지, 강의 시간표 분석 결과 및 주변 장소 정보는 학우 편의를 위한 참고용 정보이며 실제 학사·식당 운영 현황과 차이가 있을 수 있습니다.</li>
+        <li>오프라인 만남은 반드시 캠퍼스 내 지정 호관 또는 공개된 다중이용장소에서 진행해야 합니다.</li>
+      </ul>
+    </section>
+
+    <!-- 3. 쿠키 및 저장소 정책 -->
+    <section id="sec-cookies" class="policy-card policy-section" style="display:none;">
+      <div class="card-head">
+        <div>
+          <h2>쿠키 및 로컬 스토리지 정책 (Cookie Policy)</h2>
+          <p>울대모가 브라우저에 저장하는 쿠키 및 로컬 스토리지의 상세 목록과 관리 방법을 안내합니다.</p>
+        </div>
+        <button type="button" class="cookie-manage-btn" onclick="openCookieSettingsModal()">
+          <span>🍪 쿠키 설정 지금 변경하기</span>
+        </button>
+      </div>
+
+      <h3 class="sec-title">1. 쿠키 및 로컬 스토리지란 무엇인가요?</h3>
+      <p>쿠키(Cookie)와 로컬 스토리지(Local Storage)는 웹사이트 방문 시 이용자의 브라우저에 저장되는 소량의 텍스트 데이터입니다. 이를 통해 페이지를 이동하거나 새로고침해도 로그인 상태와 시간표·화면 설정이 풀리지 않고 그대로 유지됩니다.</p>
+
+      <h3 class="sec-title">2. 울대모가 사용하는 저장소 상세 목록</h3>
+      <div class="callout-mint">
+        울대모는 제3자 맞춤형 광고 쿠키(Google Ads, Meta Pixel 등)나 외부 마케팅 추적 스크립트를 <strong>일절 사용하지 않습니다.</strong>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>구분</th>
+              <th>저장 키 이름</th>
+              <th>저장 목적 및 보관 기간</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>필수 인증</strong><br/>(상시 활성)</td>
+              <td><code>uldaemo_session_token</code><br/><code>uldaemo_uid</code><br/><code>user_id</code> (쿠키)</td>
+              <td>학번 로그인 인증 세션 유지 및 부정 요청 검증 (최대 30일 보관, 로그아웃·회원 탈퇴 시 즉시 삭제)</td>
+            </tr>
+            <tr>
+              <td><strong>화면 캐시·편의</strong><br/>(선택 초기화 가능)</td>
+              <td><code>uldaemo_db_v6</code><br/><code>uldaemo_tt_*</code><br/><code>uldaemo_checkin_dismissed_*</code><br/><code>uldaemo_blocked_*</code></td>
+              <td>앱 재접속 시 빠른 화면 렌더링을 위한 비민감 공개 피드 캐시, 내 시간표 로컬 사본, 당일 출석 시트 닫기 상태 기억 (타인의 비밀번호·이메일 등 민감 정보는 절대 저장하지 않음)</td>
+            </tr>
+            <tr>
+              <td><strong>보안·환경 설정</strong></td>
+              <td><code>login_fail_*</code> / <code>login_lock_*</code><br/><code>uldaemo_cookie_prefs</code></td>
+              <td>비밀번호 연속 오입력 잠금 보호 및 이용자의 쿠키·캐시 동의 설정 값 저장</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="sec-title">3. 저장소 관리 및 거부 방법</h3>
+      <ul>
+        <li>우측 상단 또는 하단 푸터의 <strong>[🍪 쿠키 설정 변경]</strong> 버튼을 눌러 필수 로그인 세션을 제외한 로컬 편의 캐시를 언제든 즉시 비우거나 저장 설정을 변경할 수 있습니다.</li>
+        <li>브라우저 설정(크롬·사파리·엣지 개인정보 보호 메뉴)에서 전체 사이트 데이터를 삭제할 수도 있으며, 이 경우 자동 로그인이 해제되어 재로그인이 필요합니다.</li>
+      </ul>
+    </section>
+
+    <!-- 4. 위치기반 서비스 약관 -->
+    <section id="sec-location" class="policy-card policy-section" style="display:none;">
+      <div class="card-head">
+        <div>
+          <h2>위치기반 서비스 이용약관 (Location Terms)</h2>
+          <p>건물 단위 안심 거리 안내 및 약속 장소 도착 인증에서의 위치정보 보호 원칙을 안내합니다.</p>
+        </div>
+      </div>
+
+      <div class="callout-mint">
+        <strong>[실시간 좌표 비저장 원칙]</strong> 울대모는 이용자의 세밀한 위도·경도(GPS) 동선을 서버에 저장하거나 다른 학우에게 절대 노출하지 않으며, 오직 캠퍼스 건물 단위 거리 계산과 도착 반경 도달 여부(<code>O/X</code>) 확인에만 일시 사용합니다.
+      </div>
+
+      <h3 class="sec-title">제1조 (목적)</h3>
+      <p>본 약관은 울대모가 제공하는 캠퍼스 지도 주변 번개 탐색 및 약속 장소 도착 체크인 기능과 관련하여 개인위치정보의 안전한 일시 처리 기준과 이용자의 권리를 규정합니다.</p>
+
+      <h3 class="sec-title">제2조 (위치정보를 활용한 서비스 내용)</h3>
+      <ul>
+        <li><strong>주변 번개 도보 거리 계산:</strong> 지도 탭에서 위치 사용에 동의한 경우, 브라우저 내에서 현재 위치와 울산대학교 지정 호관 좌표 간 직선·도보 예상 시간만 일시 계산하여 화면에 표시합니다.</li>
+        <li><strong>약속 장소 현장 도착 인증:</strong> 대화방에서 <code>[도착했어요]</code> 버튼을 누를 때 약속 건물 반경 약 220m 이내 도달 여부만 기기에서 판별해 서버에는 불리언 값(<code>verified: true/false</code>)만 전달하며, 실제 GPS 좌표는 전송·보관하지 않습니다.</li>
+      </ul>
+
+      <h3 class="sec-title">제3조 (동의의 철회 및 기기 권한 해제)</h3>
+      <ul>
+        <li>이용자는 앱 내 <code>[지도]</code> 탭 상단 위치 스위치 또는 브라우저·스마트폰 OS의 사이트 위치 권한 설정을 꺼서 언제든 위치 기반 기능 이용을 중단할 수 있습니다.</li>
+        <li>위치 권한을 허용하지 않더라도 번개 모집·신청·채팅·광장 등 울대모의 모든 핵심 기능을 정상적으로 이용할 수 있습니다. (기준 호관을 수동 선택하여 거리 확인 가능)</li>
+      </ul>
+
+      <h3 class="sec-title">제4조 (위치정보 관리책임자)</h3>
+      <ul>
+        <li><strong>관리 주체:</strong> 울대모 운영팀</li>
+        <li><strong>문의 이메일:</strong> <a href="mailto:uldaemo.official@gmail.com" style="color:#287D62; font-weight:700;">uldaemo.official@gmail.com</a></li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- 하단 공통 약관·정책 푸터 -->
+  <footer class="legal-footer">
+    <div class="legal-footer-inner">
+      <div class="lf-row">
+        <div class="lf-links">
+          <a href="/policy?tab=privacy" onclick="event.preventDefault(); switchPolicyTab('privacy');" class="lf-strong">개인정보처리방침</a>
+          <span class="lf-sep">|</span>
+          <a href="/policy?tab=terms" onclick="event.preventDefault(); switchPolicyTab('terms');">서비스 이용약관</a>
+          <span class="lf-sep">|</span>
+          <a href="/policy?tab=cookies" onclick="event.preventDefault(); switchPolicyTab('cookies');">쿠키정책</a>
+          <span class="lf-sep">|</span>
+          <a href="/policy?tab=location" onclick="event.preventDefault(); switchPolicyTab('location');">위치기반 서비스 이용약관</a>
+          <span class="lf-sep">|</span>
+          <button type="button" class="lf-cookie-btn" onclick="openCookieSettingsModal()">🍪 쿠키 설정 변경</button>
+        </div>
+        <div class="lf-right-meta">
+          <a href="/#/profile">계정·개인정보 관리</a>
+          <span>·</span>
+          <span>만 19세 이상 이용 가능 서비스</span>
+        </div>
+      </div>
+      <div class="lf-row">
+        <div class="lf-copy">울대모 (ULDAEMO) · 울산대학교 캠퍼스 안심 번개 매칭 서비스</div>
+        <div class="lf-copy">© 2026 울대모. All rights reserved. 본 서비스의 시간표·학식·공간 현황은 캠퍼스 편의를 위한 참고용 정보입니다.</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 쿠키 및 로컬 스토리지 설정 모달 -->
+  <div id="cookie-modal-backdrop" class="cookie-modal-backdrop" role="dialog" aria-modal="true" aria-label="쿠키 및 저장소 설정" onclick="if(event.target===this) closeCookieSettingsModal();">
+    <div class="cookie-modal" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <span style="font-size:18px; font-weight:800; color:#191F28;">🍪 쿠키 및 저장소 설정</span>
+        <button type="button" onclick="closeCookieSettingsModal()" aria-label="닫기" style="border:none; background:none; font-size:18px; color:#6B7684; cursor:pointer;">✕</button>
+      </div>
+      <p style="margin:0 0 14px; font-size:13px; color:#6B7684; line-height:1.5;">
+        필수 로그인 세션을 제외한 로컬 편의 캐시 허용 여부를 관리하거나 저장된 캐시를 즉시 비울 수 있습니다.
+      </p>
+
+      <div class="cm-row">
+        <div>
+          <div style="font-size:14px; font-weight:800; color:#191F28;">필수 인증 쿠키 · 세션</div>
+          <div style="font-size:12px; color:#6B7684; margin-top:2px;">로그인 유지 및 보안 검증에 반드시 필요해요</div>
+        </div>
+        <span style="font-size:12px; font-weight:800; color:#287D62; background:#EEF8F3; padding:4px 10px; border-radius:999px; flex-shrink:0;">항상 활성</span>
+      </div>
+
+      <div class="cm-row">
+        <div>
+          <div style="font-size:14px; font-weight:800; color:#191F28;">편의 · 빠른 로딩 로컬 캐시</div>
+          <div style="font-size:12px; color:#6B7684; margin-top:2px;">피드·시간표 로컬 캐시로 화면 로딩 속도를 높여요</div>
+        </div>
+        <input id="chk-optional-cache" type="checkbox" checked style="width:20px; height:20px; accent-color:#287D62; cursor:pointer; flex-shrink:0;" />
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button type="button" onclick="clearOptionalCacheNow()" style="flex:1; min-height:44px; border-radius:12px; border:1px solid #E5E8EB; background:#F7F9F8; color:#4E5968; font-family:inherit; font-size:13.5px; font-weight:700; cursor:pointer;">
+          편의 캐시 비우기
+        </button>
+        <button type="button" onclick="saveCookiePrefs()" style="flex:1; min-height:44px; border-radius:12px; border:none; background:#287D62; color:#FFFFFF; font-family:inherit; font-size:14px; font-weight:800; cursor:pointer;">
+          설정 저장
+        </button>
+      </div>
+    </div>
+  </div>
+  <div id="cm-toast" class="cm-toast"></div>
+
+  <script>
+    const VALID_TABS = ["privacy", "terms", "cookies", "location"];
+
+    function resolveInitialTab() {
+      const params = new URLSearchParams(window.location.search);
+      const qTab = (params.get("tab") || "").toLowerCase();
+      if (VALID_TABS.includes(qTab)) return qTab;
+      const hash = (window.location.hash || "").replace(/^#/, "").toLowerCase();
+      if (VALID_TABS.includes(hash)) return hash;
+      const path = (window.location.pathname || "").toLowerCase();
+      if (path.includes("terms")) return "terms";
+      if (path.includes("cookie")) return "cookies";
+      if (path.includes("location")) return "location";
+      return "privacy";
+    }
+
+    function switchPolicyTab(tab, pushUrl = true) {
+      const t = VALID_TABS.includes(tab) ? tab : "privacy";
+      VALID_TABS.forEach(k => {
+        const sec = document.getElementById("sec-" + k);
+        if (sec) sec.style.display = (k === t) ? "block" : "none";
+      });
+      document.querySelectorAll(".policy-tab-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-tab") === t);
+      });
+      if (pushUrl && window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", "/policy?tab=" + t);
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function showCmToast(msg) {
+      const el = document.getElementById("cm-toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._cmToastTimer);
+      window._cmToastTimer = setTimeout(() => { el.style.display = "none"; }, 3000);
+    }
+
+    function openCookieSettingsModal() {
+      try {
+        const prefs = JSON.parse(localStorage.getItem("uldaemo_cookie_prefs") || "{}");
+        const chk = document.getElementById("chk-optional-cache");
+        if (chk) chk.checked = prefs.optionalCache !== false;
+      } catch (e) {}
+      document.getElementById("cookie-modal-backdrop").classList.add("open");
+    }
+
+    function closeCookieSettingsModal() {
+      document.getElementById("cookie-modal-backdrop").classList.remove("open");
+    }
+
+    function clearOptionalCacheNow() {
+      try {
+        const removeKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k) continue;
+          if (k.startsWith("uldaemo_db") || k.startsWith("uldaemo_checkin_dismissed_")) {
+            removeKeys.push(k);
+          }
+        }
+        removeKeys.forEach(k => localStorage.removeItem(k));
+      } catch (e) {}
+      showCmToast("로컬 편의 캐시를 깔끔하게 비웠어요.");
+    }
+
+    function saveCookiePrefs() {
+      const chk = document.getElementById("chk-optional-cache");
+      const allowOptional = chk ? Boolean(chk.checked) : true;
+      try {
+        localStorage.setItem("uldaemo_cookie_prefs", JSON.stringify({
+          optionalCache: allowOptional,
+          updatedAt: new Date().toISOString()
+        }));
+        if (!allowOptional) {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith("uldaemo_db")) localStorage.removeItem(k);
+          }
+        }
+      } catch (e) {}
+      closeCookieSettingsModal();
+      showCmToast("쿠키 및 저장소 설정이 저장되었어요.");
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeCookieSettingsModal();
+    });
+
+    switchPolicyTab(resolveInitialTab(), false);
+    if (new URLSearchParams(window.location.search).get("manage") === "cookies") {
+      openCookieSettingsModal();
+    }
+  </script>
+</body>
+</html>

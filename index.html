@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261201chatclean" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202policy1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -531,6 +531,13 @@
           localStorage.removeItem(DB_CACHE_KEY);
           return;
         }
+        try {
+          const cPrefs = JSON.parse(localStorage.getItem("uldaemo_cookie_prefs") || "{}");
+          if (cPrefs && cPrefs.optionalCache === false) {
+            localStorage.removeItem(DB_CACHE_KEY);
+            return;
+          }
+        } catch (_) {}
         const safeUsers = {};
         const myUid = (typeof state !== "undefined" && state && state.user_id)
           ? String(state.user_id)
@@ -1613,52 +1620,118 @@
       render();
     }
 
+    function renderAppLegalFooterHtml(compact = false) {
+      return `
+        <footer class="ud-legal-footer ${compact ? 'is-compact' : ''}" aria-label="약관 및 정책 안내">
+          <div class="ud-lf-row">
+            <div class="ud-lf-links">
+              <a href="/policy?tab=privacy" class="ud-lf-strong">개인정보처리방침</a>
+              <a href="/policy?tab=terms">서비스 이용약관</a>
+              <a href="/policy?tab=cookies">쿠키정책</a>
+              <a href="/policy?tab=location">위치기반 서비스 이용약관</a>
+            </div>
+            <div class="ud-lf-age">만 19세 이상 이용 가능 서비스</div>
+          </div>
+          <div class="ud-lf-row ud-lf-sub">
+            <div>울대모 (ULDAEMO) · 울산대학교 캠퍼스 안심 번개 매칭 플랫폼</div>
+            <div>© 2026 울대모. 시간표와 학식·공간 현황은 캠퍼스 편의를 위한 참고용 정보입니다.</div>
+          </div>
+        </footer>
+      `;
+    }
+
     function renderPolicyModalHtml() {
       if (!state.policy_doc_modal) return "";
-      const isPrivacy = (state.policy_doc_modal === "privacy");
-      const title = isPrivacy ? "개인정보처리방침 (만 19세 이상 대상)" : "서비스 이용약관 및 비매너 무관용 원칙";
-      const fullUrl = isPrivacy ? "/privacy.html" : "/terms.html";
-      const bodyHtml = isPrivacy ? `
-        <div style="font-size:var(--fs-sm); color:#333D4B; line-height:1.6;">
-          <div style="background:#EEF8F3; border:1px solid #C5E6D6; border-radius:var(--radius-btn); padding:10px 12px; color:#1E6B52; font-weight:700; margin-bottom:12px;">
-            울대모는 <b>만 19세 이상 울산대학교 재학생</b> 전용 서비스로, 방장 수락 전까지 학과·MBTI를 블라인드 처리하며 이메일·연락처를 타인에게 절대 공개하지 않습니다.
+      const docType = ["privacy", "terms", "cookies", "location"].includes(state.policy_doc_modal)
+        ? state.policy_doc_modal
+        : "privacy";
+      const titleMap = {
+        privacy: "개인정보처리방침 (만 19세 이상 대상)",
+        terms: "서비스 이용약관 및 비매너 무관용 원칙",
+        cookies: "쿠키 및 로컬 스토리지 정책",
+        location: "위치기반 서비스 이용약관"
+      };
+      const title = titleMap[docType];
+      const fullUrl = `/policy?tab=${docType}`;
+      let bodyHtml = "";
+      if (docType === "privacy") {
+        bodyHtml = `
+          <div style="font-size:var(--fs-sm); color:#333D4B; line-height:1.6;">
+            <div style="background:#EEF8F3; border:1px solid #C5E6D6; border-radius:var(--radius-btn); padding:10px 12px; color:#1E6B52; font-weight:700; margin-bottom:12px;">
+              울대모는 <b>만 19세 이상 울산대학교 재학생</b> 전용 서비스로, 방장 수락 전까지 소속·성향을 블라인드 처리하며 이메일·연락처·학번을 타인에게 절대 공개하지 않습니다.
+            </div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">1. 수집하는 개인정보 항목 및 목적</div>
+            <div>• <b>필수 항목:</b> 본인 확인 이메일, 학번, 비밀번호(SHA-256 해시), 닉네임, 단과대·학과, 성별, 만 19세 이상 확인 여부</div>
+            <div>• <b>선택 항목:</b> MBTI, 자기소개, 관심 카테고리, 강의 시간표 및 단과대·학과 공개 범위 설정(<code>show_college</code>, <code>show_department</code>)</div>
+            <div>• <b>시간표 이미지 AI 분석:</b> 업로드된 시간표 이미지는 수업 시간 추출 후 원본을 저장하지 않으며 해시 결과만 7일간 임시 캐시됩니다.</div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">2. 보유 및 이용 기간 (즉시 파기 원칙)</div>
+            <div>• 회원 탈퇴 시(<code>[내 정보] → [개인정보 · 차단 · 회원 탈퇴]</code>) 계정·프로필·번개·시간표 데이터는 <b>즉시 영구 파기</b>됩니다.</div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">3. 처리 위탁 및 문의처</div>
+            <div>• 위탁 인프라: Supabase(DB), Vercel(호스팅), Google Gemini(시간표·신고 보조 판독), Resend/SMTP(인증메일)</div>
+            <div>• 문의처: <b>uldaemo.official@gmail.com</b></div>
           </div>
-          <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">1. 수집하는 개인정보 항목 및 목적</div>
-          <div>• <b>필수 항목:</b> 본인 확인 이메일(학교 웹메일·네이버·구글 등), 학번, 비밀번호(SHA-256 단방향 암호화 해시), 닉네임, 학과, 성별, 만 19세 이상 확인 여부 (회원 식별, 재학생 확인, 블라인드 매칭 및 노쇼·비매너 방지)</div>
-          <div>• <b>선택 항목:</b> MBTI, 자기소개, 관심 카테고리, 강의 시간표 (공강 자동 매칭 및 관심 번개 알림)</div>
-          <div>• <b>기기 위치정보(GPS):</b> 서버에 저장되지 않으며, 기기 내에서 캠퍼스 호관까지의 도보 소요 시간 계산에만 일시 사용됩니다.</div>
-          <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">2. 보유 및 이용 기간 (즉시 파기 원칙)</div>
-          <div>• 회원 탈퇴 시(<code>[내 정보] → [개인정보 · 차단 · 회원 탈퇴]</code>) 계정, 프로필, 개설 번개, 신청 내역, 시간표 데이터는 데이터베이스에서 <b>즉시 영구 파기</b>됩니다.</div>
-          <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">3. 처리 위탁 및 보호책임자</div>
-          <div>• 클라우드 인프라: Supabase Inc.(DB 보관), Vercel Inc.(호스팅), Resend/SMTP(인증번호 발송)</div>
-          <div>• 문의처: <b>uldaemo.official@gmail.com</b></div>
-        </div>
-      ` : `
-        <div style="font-size:var(--fs-sm); color:#333D4B; line-height:1.6;">
-          <div style="background:#FFF8F8; border:1px solid #FECACA; border-radius:var(--radius-btn); padding:10px 12px; color:#B91C1C; font-weight:700; margin-bottom:12px;">
-            [무관용 원칙(Zero Tolerance)] 불쾌감을 주는 불건전 콘텐츠, 욕설·혐오 표현, 외부 연락처 강요, 무단 노쇼 행위는 적발 및 신고 누적 시 관용 없이 즉시 계정이 정지됩니다.
+        `;
+      } else if (docType === "terms") {
+        bodyHtml = `
+          <div style="font-size:var(--fs-sm); color:#333D4B; line-height:1.6;">
+            <div style="background:#FFF8F8; border:1px solid #FECACA; border-radius:var(--radius-btn); padding:10px 12px; color:#B91C1C; font-weight:700; margin-bottom:12px;">
+              [무관용 원칙(Zero Tolerance)] 욕설·혐오 표현, 외부 연락처 강요, 상업·종교 포교, 고의 노쇼 행위는 확정 신고 3회 누적 시 즉시 계정이 정지됩니다.
+            </div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">제1조 (가입 자격 및 만 19세 이상 확인)</div>
+            <div>만 19세 이상이며 본인 이메일 인증 및 학번 등록을 완료한 울산대학교 구성원만 이용할 수 있습니다.</div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">제2조 (블라인드 매칭 및 연락처 차단)</div>
+            <div>방장 수락 전까지 상세 소속·MBTI는 비공개로 보호되며, 대화방 내 외부 연락처(전화번호·카톡·SNS 등) 교환은 이중 필터로 차단됩니다.</div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">제3조 (공정한 신고 검증)</div>
+            <div>• 노쇼 신고는 현장 반경 도착 인증 기록 및 참여자 교차 검증으로 판정하며, 정상 도착 학우에 대한 허위 신고는 자동 기각됩니다.</div>
+            <div>• 채팅·게시글 신고는 스냅샷 AI 판독 및 운영진 검토를 거쳐 위반 확인 시에만 제재가 반영됩니다.</div>
           </div>
-          <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">제1조 (가입 자격 및 만 19세 이상 확인)</div>
-          <div>본 서비스는 <b>만 19세 이상</b>이며 본인 확인 이메일(학교 웹메일·네이버·구글 등) 6자리 인증 및 학번 등록을 완료한 울산대학교 학우만 가입 및 이용할 수 있으며, 타인의 학번 도용 시 즉시 이용이 제한됩니다.</div>
-          <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">제2조 (블라인드 매칭 및 사생활 보호)</div>
-          <div>방장이 수락하기 전까지 상세 학과·MBTI는 비공개로 보호되며, 인앱 채팅에서 전화번호·카카오톡·SNS 등 외부 연락처를 요구하는 행위는 자동 차단됩니다.</div>
-          <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">제3조 (차단 및 신고 제재)</div>
-          <div>• 이용자는 불쾌한 학우를 즉시 <b>차단(Block)</b>하여 내 화면(피드·광장·채팅)에서 영구 숨김 처리할 수 있습니다.</div>
-          <div>• 서로 다른 학우 3명 이상에게 신고가 누적되거나 운영진이 약관 위반을 확인한 경우 계정이 즉시 정지됩니다.</div>
-        </div>
-      `;
+        `;
+      } else if (docType === "cookies") {
+        bodyHtml = `
+          <div style="font-size:var(--fs-sm); color:#333D4B; line-height:1.6;">
+            <div style="background:#EEF8F3; border:1px solid #C5E6D6; border-radius:var(--radius-btn); padding:10px 12px; color:#1E6B52; font-weight:700; margin-bottom:12px;">
+              울대모는 외부 맞춤형 광고 추적 쿠키를 일절 사용하지 않으며, 로그인 유지와 화면 로딩 편의를 위한 최소 저장소만 사용합니다.
+            </div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">1. 필수 인증 저장소 (상시 활성)</div>
+            <div>• <code>uldaemo_session_token</code>, <code>uldaemo_uid</code>, <code>user_id</code> 쿠키: 30일 자동 로그인 및 본인 인증 유지 (로그아웃·탈퇴 시 즉시 삭제)</div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">2. 편의 · 화면 캐시 (선택 비우기 가능)</div>
+            <div>• <code>uldaemo_db_v6</code>, <code>uldaemo_tt_*</code>, <code>uldaemo_checkin_dismissed_*</code>: 빠른 화면 표시 및 시간표·출석 시트 상태 기억</div>
+            <div style="margin-top:10px;"><a href="/policy?tab=cookies&manage=cookies" style="color:#287D62; font-weight:800; text-decoration:underline;">🍪 정책 센터에서 쿠키·캐시 설정 변경하기 ↗</a></div>
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div style="font-size:var(--fs-sm); color:#333D4B; line-height:1.6;">
+            <div style="background:#EEF8F3; border:1px solid #C5E6D6; border-radius:var(--radius-btn); padding:10px 12px; color:#1E6B52; font-weight:700; margin-bottom:12px;">
+              [실시간 좌표 비저장 원칙] 이용자의 실제 위도·경도(GPS) 좌표는 서버에 저장되거나 타인에게 절대 노출되지 않습니다.
+            </div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">1. 건물 단위 도보 거리 안내</div>
+            <div>• 지도 탭 위치 사용 동의 시 기기 내에서 울산대 지정 호관까지의 예상 도보 시간만 일시 계산해 표시합니다.</div>
+            <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">2. 약속 장소 반경 도착 인증</div>
+            <div>• 대화방 <code>[도착했어요]</code> 클릭 시 약속 건물 반경 220m 이내 도달 여부(<code>true/false</code>)만 확인하여 허위 노쇼 신고로부터 이용자를 보호합니다.</div>
+          </div>
+        `;
+      }
       return `
         <div class="modal-backdrop" style="position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(0,0,0,0.55); backdrop-filter:blur(4px);" onclick="if(event.target===this) closePolicyDocModal();">
-          <div style="background:#FFFFFF; width:100%; max-width:520px; border-radius:var(--radius-card); padding:22px 20px; box-shadow:0 12px 32px rgba(0,0,0,0.22); max-height:85vh; display:flex; flex-direction:column;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid #F2F4F3;">
+          <div style="background:#FFFFFF; width:100%; max-width:540px; border-radius:var(--radius-card); padding:22px 20px; box-shadow:0 12px 32px rgba(0,0,0,0.22); max-height:85vh; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
               <div style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary);">${escHtml(title)}</div>
               <button type="button" onclick="closePolicyDocModal()" style="border:none; background:none; font-size:var(--fs-xl); color:var(--text-secondary); cursor:pointer; padding:2px 6px;">✕</button>
+            </div>
+            <div class="v2-seg-tabs" style="margin-bottom:12px;">
+              ${[
+                { k: "privacy", lbl: "개인정보" },
+                { k: "terms", lbl: "이용약관" },
+                { k: "cookies", lbl: "쿠키정책" },
+                { k: "location", lbl: "위치약관" }
+              ].map(t => `<button type="button" class="v2-seg-btn ${docType === t.k ? 'active' : ''}" onclick="openPolicyDocModal('${t.k}')">${t.lbl}</button>`).join("")}
             </div>
             <div style="overflow-y:auto; flex:1; padding-right:4px;">
               ${bodyHtml}
             </div>
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; padding-top:12px; border-top:1px solid #F2F4F3;">
-              <a href="${fullUrl}" target="_blank" rel="noopener" style="font-size:var(--fs-sm); font-weight:700; color:#287D62; text-decoration:none;">새 창에서 전문 보기 ↗</a>
+              <a href="${fullUrl}" target="_blank" rel="noopener" style="font-size:var(--fs-sm); font-weight:700; color:#287D62; text-decoration:none;">약관 및 정책 센터에서 전문 보기 ↗</a>
               <button type="button" class="btn btn-primary" style="width:auto; min-width:110px; height:40px; border-radius:var(--radius-btn); font-size:var(--fs-md); font-weight:800;" onclick="closePolicyDocModal()">확인</button>
             </div>
           </div>
@@ -3429,6 +3502,7 @@
               ` : ''}
 
               <div id="main-body-content" class="${routeChanged ? 'view-transition-in' : ''}">${bodyHtml}</div>
+              ${(!state.active_modal && (state.nav_tab === "홈" || state.nav_tab === "광장" || state.nav_tab === "마이")) ? renderAppLegalFooterHtml(false) : ""}
             </main>
             ${rightHtml}
           </div>
@@ -4105,10 +4179,14 @@
               </div>
             </div>
 
-            <div style="text-align:center; margin-top:4px; font-size:12px; color:#6B7684; display:flex; justify-content:center; align-items:center; gap:6px; flex-wrap:wrap;">
-              <button type="button" onclick="openPolicyDocModal('terms')" style="border:none; background:none; color:#6B7684; font-size:12px; font-weight:600; cursor:pointer; padding:4px;">서비스 이용약관</button>
+            <div style="text-align:center; margin-top:8px; font-size:12px; color:#6B7684; display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap;">
+              <a href="/policy?tab=privacy" style="color:#191F28; font-size:12px; font-weight:800; text-decoration:underline; text-underline-offset:3px;">개인정보처리방침</a>
               <span>·</span>
-              <button type="button" onclick="openPolicyDocModal('privacy')" style="border:none; background:none; color:#1F6A52; font-size:12px; font-weight:700; cursor:pointer; padding:4px;">개인정보처리방침</button>
+              <a href="/policy?tab=terms" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none;">서비스 이용약관</a>
+              <span>·</span>
+              <a href="/policy?tab=cookies" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none;">쿠키정책</a>
+              <span>·</span>
+              <a href="/policy?tab=location" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none;">위치기반 서비스 이용약관</a>
             </div>
           </div>
         `;
@@ -11340,10 +11418,20 @@
             `}
           </div>
 
-          <!-- 4) 약관 및 개인정보처리방침 전문 보기 -->
-          <div class="row-2" style="margin-bottom:14px;">
-            <button type="button" class="btn" style="height:40px; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:700; background:#F7F9F8; border:none; color:#333D4B;" onclick="openPolicyDocModal('privacy')">개인정보처리방침 보기</button>
-            <button type="button" class="btn" style="height:40px; border-radius:var(--radius-btn); font-size:var(--fs-sm); font-weight:700; background:#F7F9F8; border:none; color:#333D4B;" onclick="openPolicyDocModal('terms')">서비스 이용약관 보기</button>
+          <!-- 4) 약관 및 개인정보 보호 정책 센터 -->
+          <div style="background:#F7F9F8; border-radius:var(--radius-card); padding:14px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <span style="font-size:var(--fs-sm); font-weight:800; color:var(--text-primary);">약관 및 정책 안내</span>
+              <a href="/policy" style="font-size:var(--fs-xs); font-weight:800; color:#287D62; text-decoration:none;">정책 센터 전체 보기 ↗</a>
+            </div>
+            <div class="row-2" style="gap:8px; margin-bottom:8px;">
+              <button type="button" class="btn" style="height:38px; border-radius:var(--radius-btn); font-size:var(--fs-xs); font-weight:800; background:#FFFFFF; border:1px solid #E5E8EB; color:#191F28;" onclick="openPolicyDocModal('privacy')">개인정보처리방침</button>
+              <button type="button" class="btn" style="height:38px; border-radius:var(--radius-btn); font-size:var(--fs-xs); font-weight:700; background:#FFFFFF; border:1px solid #E5E8EB; color:#333D4B;" onclick="openPolicyDocModal('terms')">서비스 이용약관</button>
+            </div>
+            <div class="row-2" style="gap:8px;">
+              <button type="button" class="btn" style="height:38px; border-radius:var(--radius-btn); font-size:var(--fs-xs); font-weight:700; background:#FFFFFF; border:1px solid #E5E8EB; color:#333D4B;" onclick="openPolicyDocModal('cookies')">쿠키 및 저장소 정책</button>
+              <button type="button" class="btn" style="height:38px; border-radius:var(--radius-btn); font-size:var(--fs-xs); font-weight:700; background:#FFFFFF; border:1px solid #E5E8EB; color:#333D4B;" onclick="openPolicyDocModal('location')">위치기반 서비스 약관</button>
+            </div>
           </div>
 
           <!-- 5) 회원 탈퇴 (계정 및 개인정보 즉시 영구 삭제) -->

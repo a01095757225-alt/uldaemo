@@ -6287,3 +6287,63 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   .bl-mini:hover { box-shadow: 0 8px 20px rgba(25,31,40,0.09); }
 }
 @media (prefers-reduced-motion: reduce) { .bl-fill { animation: none; transition: none; } }
+
+/* ===== 하단 공통 법적 고지 푸터 (개인정보처리방침 · 약관 · 쿠키 · 위치기반) ===== */
+.ud-legal-footer {
+  margin-top: 36px;
+  padding: 18px 4px 28px;
+  border-top: 1px solid #E5E8EB;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #6B7684;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ud-lf-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.ud-lf-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.ud-lf-links a {
+  color: #4E5968;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.ud-lf-links a:hover {
+  color: #191F28;
+  text-decoration: underline;
+}
+.ud-lf-links a.ud-lf-strong {
+  color: #191F28;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ud-lf-age {
+  font-size: 12px;
+  color: #6B7684;
+  font-weight: 500;
+}
+.ud-lf-sub {
+  font-size: 11.5px;
+  color: #8B95A1;
+}
+@media (max-width: 767px) {
+  .ud-legal-footer {
+    margin-top: 24px;
+    padding-bottom: 92px;
+  }
+  .ud-lf-links {
+    gap: 10px 12px;
+  }
+}
