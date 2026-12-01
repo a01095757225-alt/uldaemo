@@ -127,6 +127,19 @@ def _tt_detect_image(raw_b64: str):
     return None, None
 
 
+def _tt_scan_remaining_for(user_obj: dict, is_adm: bool):
+    """내 프로필 응답용 남은 인식 횟수 (읽기 전용). 관리자는 한도가 없어 None. 값이 없는 기존 가입자는 하루 한도 전체."""
+    if is_adm or not isinstance(user_obj, dict):
+        return None
+    if int(user_obj.get("tt_scan_lock_until") or 0) > int(time.time() * 1000):
+        return 0
+    if user_obj.get("tt_scan_day") != _kst_day():
+        return _TT_SCAN_DAILY_LIMIT
+    left_count = _TT_SCAN_DAILY_LIMIT - int(user_obj.get("tt_scan_count") or 0)
+    left_attempts = _TT_SCAN_DAILY_LIMIT * 3 - int(user_obj.get("tt_scan_attempts") or 0)
+    return max(0, min(left_count, left_attempts))
+
+
 def _tt_scan_gate(db_obj: dict, actor_id: str, is_adm: bool, img_hash: str):
     """Gemini를 부르기 전 관문. 같은 이미지 캐시 → 잠금 → 쿨다운 → 사용자 한도 → 전체 한도 순으로 검사하고,
     통과하면 호출 횟수를 먼저 기록(예약)한 뒤 저장한다. 값이 없는 기존 가입자는 0으로 읽는다."""
@@ -148,7 +161,7 @@ def _tt_scan_gate(db_obj: dict, actor_id: str, is_adm: bool, img_hash: str):
     if not is_adm:
         lock_until = int(actor.get("tt_scan_lock_until") or 0)
         if lock_until > now_ms:
-            return {"status": "deny", "code": 429, "retry_after": max(1, (lock_until - now_ms) // 1000),
+            return {"status": "deny", "code": 429, "retry_after": max(1, (lock_until - now_ms) // 1000), "remaining": 0,
                     "message": "반복 요청으로 AI 시간표 인식이 24시간 동안 제한됐어요. 시간표는 직접 입력할 수 있어요."}
 
     cache = actor.get("tt_scan_cache")
@@ -169,7 +182,7 @@ def _tt_scan_gate(db_obj: dict, actor_id: str, is_adm: bool, img_hash: str):
                 actor["tt_scan_lock_until"] = now_ms + _TT_SCAN_LOCK_MS
             actor["updated_at"] = now_ms
             save_cloud_db(db_obj, sync_users=True, sync_posts=False)
-            return {"status": "deny", "code": 429,
+            return {"status": "deny", "code": 429, "remaining": 0,
                     "message": f"오늘 AI 시간표 인식 {_TT_SCAN_DAILY_LIMIT}회를 모두 썼어요. 직접 입력하거나 내일 다시 시도해 주세요."}
 
     g = db_obj.get("tt_scan_global")
@@ -446,6 +459,9 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             su["show_department"] = _profile_flag(u, "show_department", False)
             su.pop("pw_hash", None)
             su.pop("tt_scan_cache", None)  # 시간표 스캔 결과 캐시는 서버 내부용 (응답 크기 보호)
+            _scan_left = _tt_scan_remaining_for(u, _is_admin_user(u))
+            if _scan_left is not None:
+                su["tt_scan_remaining"] = _scan_left
             safe_users[vid] = su
         else:
             alias = _mask_uid(uid_str, vid)
@@ -3396,6 +3412,8 @@ class handler(BaseHTTPRequestHandler):
                 deny_body = {"ok": False, "message": gate["message"]}
                 if gate.get("retry_after"):
                     deny_body["retry_after"] = gate["retry_after"]
+                if gate.get("remaining") is not None:
+                    deny_body["scan_remaining"] = gate["remaining"]
                 self._send_json(gate["code"], deny_body)
                 return
             scan_day = gate["today"]

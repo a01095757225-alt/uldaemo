@@ -665,6 +665,18 @@ function refineTimetableBlocksWithPixelHeights(canvas, blocks) {
   }
 }
 
+// 서버가 내려준 "오늘 남은 인식 횟수"를 내 프로필에 반영 (배너에 상시 표시)
+function updateTimetableScanRemaining(n) {
+  if (typeof n !== "number") return;
+  const me = DB.users && DB.users[state.user_id];
+  if (me) me.tt_scan_remaining = n;
+}
+
+function getTimetableScanRemaining() {
+  const me = DB.users && DB.users[state.user_id];
+  return (me && typeof me.tt_scan_remaining === "number") ? me.tt_scan_remaining : null;
+}
+
 async function handleTimetableImageUpload(inputEl) {
   const file = inputEl && inputEl.files && inputEl.files[0];
   if (!file) return;
@@ -689,6 +701,7 @@ async function handleTimetableImageUpload(inputEl) {
     });
     const data = await res.json();
     state._tt_ai_loading = false;
+    updateTimetableScanRemaining(data && data.scan_remaining);
     if (!data || !data.ok) {
       if (data && data.detail) console.warn("[울대모 시간표 OCR]", data.detail);
       render();
@@ -774,7 +787,6 @@ async function saveUserTimetable() {
   state._tt_names_draft = null;
   state._tt_sheet = null;
   state.timetable_tab = "mates";
-  showToast("시간표가 저장되었어요! 공강이 겹치는 학우를 확인해 보세요.");
   render();
 }
 
@@ -891,7 +903,13 @@ function renderTimetableModal() {
         <span class="tt-v3-ai-ic">${cameraSvg("#287D62")}</span>
         <span class="tt-v3-ai-copy">
           <span class="tt-v3-ai-title">${state._tt_ai_loading ? 'AI가 시간표를 분석하고 있어요...' : '사진 한 장으로 자동 채우기'}</span>
-          <span class="tt-v3-ai-sub">${pcMode ? '에브리타임·포털 캡처를 올리면 칸이 채워져요 · 사진은 저장 안 해요' : '에브리타임·포털 캡처 · 사진은 저장 안 해요'}</span>
+          <span class="tt-v3-ai-sub">${(() => {
+            const left = getTimetableScanRemaining();
+            const leftTxt = left === null ? '' : (left > 0 ? `오늘 남은 인식 ${left}회` : '오늘 인식 횟수를 모두 썼어요 · 직접 입력해 주세요');
+            if (left === 0) return leftTxt;
+            const base = pcMode ? '에브리타임·포털 캡처를 올리면 칸이 채워져요' : '에브리타임·포털 캡처';
+            return `${base}${leftTxt ? ' · ' + leftTxt : ''} · 사진은 저장 안 해요`;
+          })()}</span>
         </span>
         ${pcMode
           ? `<span class="tt-v3-ai-cta">${state._tt_ai_loading ? '분석중' : '업로드'}</span>`
@@ -977,7 +995,7 @@ function renderTimetableModal() {
       <h2 class="tt-v3-empty-title">시간표를 넣으면<br>공강 메이트를 찾아드려요</h2>
       <p class="tt-v3-empty-sub">${pcMode ? '왼쪽에서 시간표를 입력하고 저장하면 공강이 겹치는 학우가 여기에 표시돼요' : '공강이 겹치는 학우와 바로 밥약·카공 번개를 열 수 있어요'}</p>
       ${!pcMode ? `
-        <div class="tt-v3-empty-privacy">${lockSvg}<span>사진은 분석 후 바로 지워져요</span></div>
+        <div class="tt-v3-empty-privacy">${lockSvg}<span>사진은 분석 후 바로 지워져요${(() => { const left = getTimetableScanRemaining(); return left === null ? '' : (left > 0 ? ` · 오늘 남은 인식 ${left}회` : ' · 오늘 인식 횟수를 모두 썼어요'); })()}</span></div>
         <button type="button" class="tt-v3-empty-btn-primary" onclick="triggerTimetableImageUpload()" ${state._tt_ai_loading ? 'disabled' : ''}>
           ${cameraSvg("#FFFFFF")}
           <span>${state._tt_ai_loading ? 'AI가 시간표를 분석하고 있어요...' : '사진으로 자동 채우기'}</span>
