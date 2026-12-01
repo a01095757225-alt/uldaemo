@@ -608,12 +608,17 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
     }
 
 
+# 404(존재하지 않는 모델)가 확인된 이름은 이 인스턴스가 살아 있는 동안 후보에서 제외한다.
+_GEMINI_BAD_MODELS = set()
+
+
 def _gemini_endpoint_candidates(models):
     key = (GEMINI_API_KEY or "").strip()
     q_key = urllib.parse.quote(key, safe="")
+    usable = [m for m in models if m not in _GEMINI_BAD_MODELS] or list(models)
     return [
         (m, f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={q_key}")
-        for m in models
+        for m in usable
     ]
 
 
@@ -660,6 +665,8 @@ def _gemini_one_call(model_name, url, body_obj, timeout_sec):
             err_body = he.read().decode("utf-8", "ignore").replace("\n", " ")[:120]
         except Exception:
             pass
+        if he.code == 404:
+            _GEMINI_BAD_MODELS.add(model_name)
         return "", _scrub_secret(f"{model_name} HTTP {he.code}: {err_body}")
     except Exception as ex:
         return "", _scrub_secret(f"{model_name} {str(ex)[:80]}")
@@ -816,7 +823,7 @@ def call_gemini_vision_json(prompt: str, image_b64: str, mime_type: str = "image
         body,
         validator=_parse_json_loose,
         timeout_sec=6.5,
-        models=["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-flash-latest"],  # 두 번째는 빠른 lite (느린 모델이 시간을 다 쓰는 상황 대비)
+        models=["gemini-3.8-flash", "gemini-flash-lite-latest", "gemini-flash-latest"],  # 두 번째는 별도 용량의 빠른 lite (주 모델 과부하 503 대비)
     )
 
 
@@ -3426,13 +3433,16 @@ class handler(BaseHTTPRequestHandler):
                 _TT_INFLIGHT.discard(actor_id)
             if not isinstance(parsed, dict):
                 # 서버·네트워크 오류로 아예 못 읽은 경우에만 사용자 횟수를 돌려준다 (이미지 문제로 인한 실패는 차감 유지)
-                _tt_scan_finish(actor_id, scan_day, is_adm, refund=("invalid_output" not in err_detail))
+                scan_refunded = "invalid_output" not in err_detail
+                _tt_scan_finish(actor_id, scan_day, is_adm, refund=scan_refunded)
                 hint_msg = "시간표 사진을 읽지 못했어요. 글자가 잘 보이는 캡처로 다시 시도해 주세요."
                 if "401" in err_detail or "403" in err_detail or "API_KEY_INVALID" in err_detail or "API key not valid" in err_detail:
                     hint_msg = "Gemini API 키 인증에 실패했어요. Vercel의 GEMINI_API_KEY 값을 다시 확인해 주세요."
                 elif "429" in err_detail or "RESOURCE_EXHAUSTED" in err_detail:
                     hint_msg = "AI 요청 한도를 잠시 초과했어요. 1분 뒤 다시 시도해 주세요."
-                self._send_json(502, {"ok": False, "message": hint_msg, "detail": err_detail[:180]})
+                elif "503" in err_detail or "UNAVAILABLE" in err_detail or "high demand" in err_detail:
+                    hint_msg = "AI 서버가 지금 많이 붐벼요. 잠시 후 다시 시도해 주세요." + (" (인식 횟수는 차감되지 않았어요)" if scan_refunded and not is_adm else "")
+                self._send_json(502, {"ok": False, "message": hint_msg, "detail": err_detail[:360]})
                 return
 
             def _parse_hhmm_to_min(val, is_end=False):

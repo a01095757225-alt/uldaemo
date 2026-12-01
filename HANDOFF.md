@@ -76,3 +76,15 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
 - 수정: 순서를 [flash, lite, flash-latest]로 바꾸고 헤지 간격을 2.5초로 단축. lite 결과가 먼저 와도 일반 모델이 진행 중이고 시간이 남으면 보관만 하고 기다리는 기존 품질 우선 방침을 복원 (`prefer_non_lite`). 보관한 결과가 있으면 추가 모델을 더 부르지 않음.
 - 확인한 것: 같은 상황을 축소 재현해 이전 순서는 timeout 실패, 수정 순서는 성공. 단위 테스트(느린 주 모델, 빠른 실패, 품질 우선) 통과.
 - 확인하지 못한 것: 실제 Gemini 응답 시간. 실서비스에서 다시 실패하면 브라우저 콘솔의 `[울대모 시간표 OCR]` 경고(서버 detail)나 Vercel 함수 로그의 오류 문자열을 확인할 것.
+
+### 2026-12-01 · Claude Code · 시간표 스캔 2차 수정 (모델 404·503 대응)
+- 증상: 실서비스 콘솔 `[울대모 시간표 OCR] gemini-3.8-flash HTTP 503 (high demand) | gemini-3.8-flash-lite HTTP 404` → 계속 "사진을 읽지 못했어요".
+- 원인: (1) 주 모델 `gemini-3.8-flash`가 Google 쪽 일시 과부하(503). (2) `gemini-3.8-flash-lite`는 **존재하지 않는 모델 이름(404)**. 원래 4개 목록에 있던 `gemini-flash-lite-latest`를 1차 수정 때 제가 빼서, 과부하를 구제할 후보가 남지 않았음.
+- 수정 (`api/index.py`):
+  - 비전 모델 목록을 [`gemini-3.8-flash`, `gemini-flash-lite-latest`, `gemini-flash-latest`]로 변경
+  - 404가 난 모델은 `_GEMINI_BAD_MODELS`에 기억해 이후 후보에서 제외 (전부 404면 원래 목록 유지). `_gemini_endpoint_candidates`가 걸러 주므로 `_gemini_race`를 쓰는 다른 AI 기능에도 적용됨
+  - 503/UNAVAILABLE이면 "AI 서버가 지금 많이 붐벼요" 안내 + 환불 시 "인식 횟수는 차감되지 않았어요" (환불 조건과 문구 일치)
+  - 응답 `detail`을 180→360자로 늘려 전체 모델별 오류가 보이게 함
+- 확인한 것: 사용자가 본 오류 문자열을 그대로 재현 후 수정 목록에서 성공, 테스트 31개 통과
+- 확인하지 못한 것: `gemini-flash-lite-latest`가 실제로 존재·동작하는지(과거 목록에 있었다는 근거만 있음), 실서비스에서의 응답 시간. 여전히 실패하면 콘솔 `detail` 전체를 확인할 것.
+- 다음 작업자 주의점: 사용 가능한 모델 이름은 Google AI Studio의 모델 목록으로 확인할 것. `GEMINI_MODEL_CANDIDATES`(텍스트용)에도 `gemini-3.8-flash-lite`가 있으며 같은 404가 날 가능성이 있음 (이제 첫 404 후 자동 제외됨).
