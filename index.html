@@ -11318,6 +11318,15 @@
       }
       if (bioEl) bioEl.textContent = bio;
       if (nickCnt) nickCnt.textContent = `${(d.nickname || "").length}/12`;
+      const nickHint = document.getElementById("prof_nick_hint");
+      if (nickHint) {
+        const warn = looksLikeKoreanRealName(d.nickname);
+        nickHint.style.color = warn ? "#D92D20" : "#4E5968";
+        nickHint.style.fontWeight = warn ? "700" : "400";
+        nickHint.textContent = warn
+          ? "⚠️ 실명처럼 보여요! 사생활 보호를 위해 별명을 사용해 주세요."
+          : "실명이나 학번은 쓰지 않는 게 좋아요";
+      }
       if (bioCnt) bioCnt.textContent = `${(d.bio || "").length}/60`;
     }
 
@@ -11447,6 +11456,7 @@
     }
 
     function renderProfileEditPanel(user, myTier) {
+      // 닉네임 실명 경고는 가입 화면과 동일한 looksLikeKoreanRealName 사용
       const d = state.profile_edit_draft || {};
       const nick = (d.nickname !== undefined) ? d.nickname : (user.nickname || "");
       const dept = (d.department !== undefined) ? d.department : (user.department || "");
@@ -11536,6 +11546,7 @@
                   <span id="prof_nick_cnt" style="font-size:var(--fs-xs); color:var(--text-secondary); font-weight:600;">${nick.length}/12</span>
                 </div>
                 <input id="edit_nick" class="input" maxlength="12" value="${escHtml(nick)}" oninput="updateProfilePreviewLive()" style="height:44px; background:#F7F9F8; border:1px solid #E5E8EB; border-radius:var(--radius-input); font-weight:700; margin-bottom:0;" />
+                <div id="prof_nick_hint" style="font-size:12px; line-height:18px; margin-top:6px; color:${looksLikeKoreanRealName(nick) ? '#D92D20' : '#4E5968'}; font-weight:${looksLikeKoreanRealName(nick) ? '700' : '400'};">${looksLikeKoreanRealName(nick) ? '⚠️ 실명처럼 보여요! 사생활 보호를 위해 별명을 사용해 주세요.' : '실명이나 학번은 쓰지 않는 게 좋아요'}</div>
               </div>
               <div>
                 <label class="label" style="margin:0 0 6px;">단과대 · 학부/학과</label>
@@ -11590,6 +11601,10 @@
       const mbti = document.getElementById("edit_mbti").value;
       const bio = document.getElementById("edit_bio").value.trim().slice(0, 60);
       if (!nick || !dept) return showToast("닉네임과 학과(필수 항목)를 비워둘 수 없어요.");
+      const prevNick = String(((DB.users || {})[state.user_id] || {}).nickname || "").trim();
+      if (nick !== prevNick && looksLikeKoreanRealName(nick)) {
+        return showToast("실명처럼 보이는 닉네임은 사용할 수 없어요. 별명으로 바꿔주세요.");
+      }
 
       const res = await callApiAction("update_profile", {
         nickname: nick,
