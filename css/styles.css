@@ -6505,7 +6505,17 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .ups-fold-head:not(:disabled):hover { filter: none !important; color: #287D62; }
 .ups-fold-head:not(:disabled):active { transform: none !important; opacity: 0.7; }
 .ups-fold-arrow { font-style: normal; font-size: 13px; color: #8B95A1; transition: transform .18s ease; }
-.ups-fold.is-open .ups-fold-arrow { transform: rotate(180deg); }
+.ups-fold.is-open > .ups-fold-head > .ups-fold-arrow { transform: rotate(180deg); }
 .ups-fold-body { padding-bottom: 4px; }
 .ups-fold-body[hidden] { display: none; }
 .ups-fold-body .ups-safe { margin-top: 0; }
+
+/* 내 정보: 프로필 미리보기 카드 전체 접기 */
+.pf-public { background: #FFFFFF; border: 1px solid #E5E8EB; border-radius: var(--radius-card); padding: 4px 20px; margin-bottom: 12px; }
+.pf-public .ups-fold--card { margin-top: 0; border-top: none; }
+.pf-public .ups-fold--card > .ups-fold-head { padding: 14px 0; align-items: center; }
+.pf-public .ups-fold--card > .ups-fold-head > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pf-public .ups-fold--card > .ups-fold-head b { font-size: var(--fs-md); font-weight: 800; color: var(--text-primary); }
+.pf-public .ups-fold--card > .ups-fold-head em { font-style: normal; font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
+.pf-public .ups-fold--card > .ups-fold-body { padding-bottom: 16px; }
+.pf-public .ups-fold--card .ups-card { border: 1.5px solid #E5EAE7; border-radius: var(--radius-card); padding: 16px; }

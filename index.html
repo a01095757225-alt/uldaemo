@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202ups7" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202ups8" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -1684,7 +1684,7 @@
         title: open ? nickname : tier.name,
         affil: [college, dept].filter(Boolean).join(" · "),
         mbti: open && /^[EI][NS][FT][PJ]$/.test(mbti) ? mbti : "",
-        bio: open ? bio : "",
+        bio,
         badges: (Array.isArray(u.verified_badges) ? u.verified_badges : []).filter(b => b !== "학교 인증")
       };
     }
@@ -1729,10 +1729,10 @@
     }
 
     // 접고 펼치는 구역. 눌러도 화면 전체를 다시 그리지 않고 그 자리만 바꾼다 (스크롤 유지). 열림 상태는 state에 기억한다.
-    function renderUpsFold(key, title, bodyHtml) {
+    function renderUpsFold(key, title, bodyHtml, extraCls = "") {
       const open = !!state["ups_fold_" + key];
       return `
-        <div class="ups-fold ${open ? "is-open" : ""}">
+        <div class="ups-fold ${extraCls} ${open ? "is-open" : ""}">
           <button type="button" class="ups-fold-head" aria-expanded="${open}" onclick="toggleUpsFold('${key}', this)">
             <span>${title}</span><i class="ups-fold-arrow" aria-hidden="true">▾</i>
           </button>
@@ -1775,7 +1775,7 @@
             <button type="button" class="ups-close" aria-label="프로필 닫기" onclick="closeUserProfileSheet()">✕</button>
             ${m.isMe ? renderPublicProfileModeToggle(m.mode, "setUserProfileSheetMode") : ""}
             ${renderPublicProfileHtml(m, { isHost })}
-            ${renderUpsFold("note", "🎭 개인정보 보호 안내", `<div class="ups-safe">${m.mode === "open" ? "연락처는 보이지 않아요. 대화는 앱 안에서만 해요." : "이름·학과·연락처는 보이지 않아요. 대화는 앱 안에서만 해요."}</div>`)}
+            ${renderUpsFold("note", "🎭 개인정보 보호 안내", `<div class="ups-safe">${m.mode === "open" ? "연락처는 보이지 않아요. 대화는 앱 안에서만 해요." : "이름·학과·연락처는 보이지 않아요. 한줄 소개는 보여요. 대화는 앱 안에서만 해요."}</div>`)}
             ${!m.isMe ? `
               <div class="ups-actions">
                 <button type="button" class="ups-link danger" onclick="state.user_profile_view=null; reportContentOrUser('${escHtml(v.uid)}', '${label}', { postId: ${post ? post.id : "null"}, context: 'profile', defaultType: 'chat_abuse' })">신고하기</button>
@@ -11311,16 +11311,17 @@
           <!-- 인증 뱃지 4종 박스 (FLOW 7: 다음 획득 뱃지 강조) -->
           <div class="pf-side">
           <!-- 다른 학우에게 보이는 내 프로필 (타인이 아바타를 눌렀을 때 뜨는 화면과 동일) -->
-          <div class="pf-public" style="background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-card); padding:18px 20px; margin-bottom:12px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
-              <span style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary);">다른 학우에게 보이는 내 프로필</span>
-              ${renderPublicProfileModeToggle(state.pf_view_mode || "blind", "setMyPublicProfileMode")}
-            </div>
-            <div class="ups-card">
-              ${renderPublicProfileHtml(buildPublicProfileModel(state.user_id, { mode: state.pf_view_mode || "blind" }))}
-            </div>
-            ${renderUpsFold("note", "🎭 어떻게 보이나요?", `<div class="ups-safe">${(state.pf_view_mode || "blind") === "open" ? "수락 후에는 닉네임과 공개로 설정한 소속·MBTI가 보여요." : "수락 전에는 등급 이름과 단과대까지만 보여요. 닉네임·학과·MBTI는 숨겨져요."}</div>`)}
-            <button type="button" class="ups-edit-btn" onclick="toggleProfileSection('edit')">프로필 정보 수정 ›</button>
+          <div class="pf-public">
+            ${renderUpsFold("public", `<b>다른 학우에게 보이는 내 프로필</b><em>수락 전·후 모습을 확인해요</em>`, `
+              <div style="display:flex; justify-content:flex-start; margin-bottom:12px;">
+                ${renderPublicProfileModeToggle(state.pf_view_mode || "blind", "setMyPublicProfileMode")}
+              </div>
+              <div class="ups-card">
+                ${renderPublicProfileHtml(buildPublicProfileModel(state.user_id, { mode: state.pf_view_mode || "blind" }))}
+              </div>
+              ${renderUpsFold("note", "🎭 어떻게 보이나요?", `<div class="ups-safe">${(state.pf_view_mode || "blind") === "open" ? "수락 후에는 닉네임과 공개로 설정한 소속·MBTI가 보여요." : "수락 전에는 등급 이름, 단과대, 한줄 소개까지만 보여요. 닉네임·학과·MBTI는 숨겨져요."}</div>`)}
+              <button type="button" class="ups-edit-btn" onclick="toggleProfileSection('edit')">프로필 정보 수정 ›</button>
+            `, "ups-fold--card")}
           </div>
 
           ${(() => {

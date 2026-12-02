@@ -524,9 +524,9 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
 
     # 2. 회원 응답 필터링 (일반 학생·관리자 공통):
     #    - 본인: 본인 프로필 전체(pw_hash 제외, role/report_count/bonus_score/streak_days 포함)
-    #    - 타인(신청 대기중 포함 미승인 상태): nickname, avatar, manner_temp, verified_badges만
-    #      (role, report_count, bonus_score, streak_days, college, department, mbti, bio, keywords, email, gender, student_id 제외)
-    #    - 타인(승인됨 파트너): mbti, bio, keywords 추가 공개 + 상대의 공개 설정에 따라 college(기본 ON)·department(기본 OFF)
+    #    - 타인(신청 대기중 포함 미승인 상태): nickname, avatar, manner_temp, verified_badges, public_stats, bio(한줄 소개), college(단과대)만
+    #      (role, report_count, bonus_score, streak_days, department, mbti, keywords, email, gender, student_id 제외)
+    #    - 타인(승인됨 파트너): mbti, keywords 추가 공개 + 상대의 공개 설정에 따라 college(기본 ON)·department(기본 OFF)
     #      (학번·학년은 어떤 경우에도 타인에게 내려주지 않음)
     safe_users = {}
     for uid, u in users.items():
@@ -555,6 +555,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
                 "manner_temp": float(u.get("manner_temp") if u.get("manner_temp") is not None else 36.5),
                 "verified_badges": _public_verified_badges(u),
                 "public_stats": public_stats.get(uid_str),
+                # 한줄 자기소개는 수락 전(블라인드)에도 공개 (최대 60자)
+                "bio": str(u.get("bio") or "")[:60],
             }
             _college, _dept_name = _split_college_dept(u.get("department"))
             if _college:
