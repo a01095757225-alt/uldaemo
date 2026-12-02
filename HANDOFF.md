@@ -175,3 +175,19 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
   - 확인하지 못한 것: 실제 Google Play Console 업로드 후 발급되는 앱 서명 SHA-256 지문 등록 (플레이 콘솔 등록 후 `assetlinks.json`에 입력 필요)
 - 다음 작업자 주의점:
   - 플레이스토어 패키지 ID를 `app.uladaemo.twa` 외 다른 값으로 변경할 경우 `.well-known/assetlinks.json`의 `package_name`도 함께 맞출 것
+
+
+### 2026-12-02 · 안티그래비티 · 공식 도메인 단일화 (uladaemo.app → www.uldaemo.app 308 리다이렉트)
+- 브랜치 / 커밋: `main` 직접 반영 (같은 커밋에 본 기록 포함)
+- 바꾼 파일과 주요 내용:
+  - `vercel.json`: `(www.)?uladaemo.app` 호스트 접속 시 `https://www.uldaemo.app/$1`로 308 영구 리다이렉트하는 최상단 라우트 추가
+  - `index.html`: `canonical`·`og:image`·`copyMeetupShareLink`를 `https://www.uldaemo.app`으로 통일하고 클라이언트 폴백 리다이렉트 추가
+  - `api/index.py`: OTP 안내 메일 본문 URL을 `https://www.uldaemo.app`으로 통일 (`RESEND_FROM_EMAIL` 발신 도메인 `noreply@uladaemo.app`은 Resend DNS 인증 유지 위해 보존)
+  - `promo.html`: 홍보 카드 하단 도메인 텍스트를 `www.uldaemo.app`으로 통일
+- 한 일:
+  - 기존 `uladaemo.app`과 새 `uldaemo.app`이 동시에 열리던 상태에서, 어느 경로로 접속해도 단일 공식 도메인(`https://www.uldaemo.app`)으로만 진입하도록 308 리다이렉트 및 내부 링크를 정리함
+- 확인한 것 / 확인하지 못한 것:
+  - 확인한 것: `vercel.json` JSON 파싱 및 `api/index.py` `py_compile` 통과, 실서비스 배포 후 `uladaemo.app` → `www.uldaemo.app` 리다이렉트 응답 검증 예정
+  - 확인하지 못한 것: Vercel 대시보드 내 `uladaemo.app` 도메인 연결 완전 제거 여부(대시보드 로그인 없이도 308 리다이렉트로 단일 도메인 진입 보장)
+- 다음 작업자 주의점:
+  - `RESEND_FROM_EMAIL`의 기본값 `noreply@uladaemo.app`은 Resend에서 `uldaemo.app` 도메인 DNS 인증이 완료된 것을 확인하기 전에는 임의로 바꾸지 말 것

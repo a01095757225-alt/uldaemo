@@ -937,7 +937,7 @@ def call_gemini_vision_json(prompt: str, image_b64: str, mime_type: str = "image
 def send_smtp_otp(recipient_email: str, otp_code: str, sender_email: str = "", app_password: str = ""):
     plain_body = (
         f"[울대모] 이메일 본인 확인 안내\n\n"
-        f"안녕하세요, 울산대학교 캠퍼스 안심 번개 매칭 플랫폼 울대모(https://www.uladaemo.app)입니다.\n"
+        f"안녕하세요, 울산대학교 캠퍼스 안심 번개 매칭 플랫폼 울대모(https://www.uldaemo.app)입니다.\n"
         f"요청하신 본인 확인 6자리 인증번호는 아래와 같습니다.\n\n"
         f"인증번호: {otp_code}\n\n"
         f"화면에 위 6자리 숫자를 입력해 주세요.\n"
@@ -958,7 +958,7 @@ def send_smtp_otp(recipient_email: str, otp_code: str, sender_email: str = "", a
       <span style="font-size:28px; font-weight:800; letter-spacing:6px; color:#191F28;">{otp_code}</span>
     </div>
     <p style="font-size:12px; color:#6B7684; line-height:1.5; margin:0;">
-      본 메일은 울대모(uladaemo.app) 본인 확인 요청에 의해 발송되었습니다.<br>
+      본 메일은 울대모(www.uldaemo.app) 본인 확인 요청에 의해 발송되었습니다.<br>
       타인에게 인증번호를 공유하지 마세요.
     </p>
   </div>

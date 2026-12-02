@@ -20,6 +20,12 @@
     { "src": "api/index.py", "use": "@vercel/python" }
   ],
   "routes": [
+    {
+      "src": "/(.*)",
+      "has": [{ "type": "host", "value": "(www\\.)?uladaemo\\.app" }],
+      "status": 308,
+      "headers": { "Location": "https://www.uldaemo.app/$1" }
+    },
     { "src": "/api/(.*)", "dest": "api/index.py" },
     { "src": "/css/(.*)", "dest": "/css/$1", "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" } },
     { "src": "/js/(.*)", "dest": "/js/$1", "headers": { "Cache-Control": "no-cache, no-store, must-revalidate" } },

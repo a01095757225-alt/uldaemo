@@ -24,7 +24,13 @@
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.json" />
-  <meta property="og:image" content="https://www.uladaemo.app/icon-192.png" />
+  <meta property="og:image" content="https://www.uldaemo.app/icon-192.png" />
+  <link rel="canonical" href="https://www.uldaemo.app/" />
+  <script>
+    if (location.hostname === "uladaemo.app" || location.hostname === "www.uladaemo.app") {
+      location.replace("https://www.uldaemo.app" + location.pathname + location.search + location.hash);
+    }
+  </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -7262,7 +7268,7 @@
     }
 
     function copyMeetupShareLink(postId) {
-      const url = postId ? `https://www.uladaemo.app/#/post/${postId}` : "https://www.uladaemo.app/";
+      const url = postId ? `https://www.uldaemo.app/#/post/${postId}` : "https://www.uldaemo.app/";
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(url);
