@@ -10128,7 +10128,7 @@
       const membersHtml = memberIds.map(uid => {
         const u = DB.users[uid] || { avatar: "🙂" };
         const isMe = uid === myId;
-        const name = isMe ? "나" : getRoomBlindAlias(post.id, uid);
+        const name = isMe ? "나" : getRoomMemberName(post.id, uid);
         return `
           <div class="tci-member">
             <span class="tci-av">${escHtml(String(u.avatar || "🙂").split(" ")[0])}</span>
@@ -10149,7 +10149,7 @@
           </div>
           <button type="button" class="tci-link" onclick="openDetailModal(${post.id})">번개 상세 보기 ›</button>
           <div class="tci-bottom" style="flex-direction:row; align-items:center; justify-content:space-between; gap:8px; border-top:1px solid #F2F4F3; padding-top:14px;">
-            ${partnerId ? `<button type="button" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' })" style="border:none; background:transparent; color:#8B95A1; font-size:13px; font-weight:600; padding:6px 4px; cursor:pointer;">신고하기</button>` : "<span></span>"}
+            ${partnerId ? `<button type="button" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomMemberName(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' })" style="border:none; background:transparent; color:#8B95A1; font-size:13px; font-weight:600; padding:6px 4px; cursor:pointer;">신고하기</button>` : "<span></span>"}
             <button type="button" onclick="leaveChatRoom(${post.id})" style="border:none; background:transparent; color:#D93025; font-size:13px; font-weight:700; padding:6px 4px; cursor:pointer;">대화방 나가기</button>
           </div>
         </aside>
@@ -10216,7 +10216,7 @@
                 번개 상세
               </button>
               ${partnerId && String(partnerId) !== myId ? `
-                <button type="button" class="chat-desktop-only-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' })" style="min-height:44px; padding:0 10px; border-radius:var(--radius-btn); border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-sm); font-weight:600; cursor:pointer; white-space:nowrap;" title="비매너·연락처 요구 신고">
+                <button type="button" class="chat-desktop-only-btn" onclick="reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomMemberName(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' })" style="min-height:44px; padding:0 10px; border-radius:var(--radius-btn); border:none; background:transparent; color:var(--text-secondary); font-size:var(--fs-sm); font-weight:600; cursor:pointer; white-space:nowrap;" title="비매너·연락처 요구 신고">
                   신고
                 </button>
               ` : ""}
@@ -10232,7 +10232,7 @@
                 후기 쓰기
               </button>
               ${partnerId && String(partnerId) !== myId ? `
-                <button type="button" class="btn" style="width:auto; min-height:44px; font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-btn); padding:0 14px; cursor:pointer;" onclick="state.open_chat_more_id=null; reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomBlindAlias(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' });">
+                <button type="button" class="btn" style="width:auto; min-height:44px; font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-btn); padding:0 14px; cursor:pointer;" onclick="state.open_chat_more_id=null; reportContentOrUser('${escHtml(partnerId)}', '${escHtml(getRoomMemberName(post.id, partnerId))}', { postId: ${post.id}, context: 'chat', defaultType: 'chat_abuse' });">
                   신고하기
                 </button>
               ` : ""}
@@ -10553,6 +10553,13 @@
       "고래", "부엉이", "참새", "사슴", "북극곰", "치타", "호랑이", "기린"
     ];
 
+    // 수락된 멤버끼리만 들어오는 대화방에서는 익명 별칭 대신 별명을 보여준다. 별명이 없을 때만 익명 별칭으로 대체.
+    function getRoomMemberName(postId, userId) {
+      const u = DB.users && DB.users[userId];
+      const nick = u && String(u.nickname || "").trim();
+      return nick || getRoomBlindAlias(postId, userId);
+    }
+
     function getRoomBlindAlias(postId, userId) {
       const key = `${String(postId || 0)}:${String(userId || "")}`;
       let h = 2166136261;
@@ -10657,7 +10664,7 @@
           const sRawTemp = (DB.users[m.sender_id] && DB.users[m.sender_id].manner_temp !== undefined) ? resolveUserTempForTier(m.sender_id) : (senderUser.manner_temp || 36.5);
           const sTier = getTierByTemp(sRawTemp);
           const isHostSender = String(m.sender_id) === String(post.author_id);
-          const blindAlias = getRoomBlindAlias(postId, m.sender_id);
+          const blindAlias = getRoomMemberName(postId, m.sender_id);
           return `
             <div class="chat-msg-row other ${isSameAsPrev ? 'grouped' : ''}">
               ${!isSameAsPrev
