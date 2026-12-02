@@ -3560,6 +3560,8 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   flex-direction: column;
   gap: 8px;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .auth-v3-label {
   font-size: 13px;
@@ -3576,7 +3578,36 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   background: #F2F4F6;
   border-radius: 16px;
   border: 1.5px solid transparent;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+.auth-v3-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.auth-v3-inline-row .auth-v3-input-box {
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 0;
+  padding: 0 12px;
+}
+.auth-v3-inline-btn {
+  height: 52px;
+  padding: 0 14px;
+  border-radius: 16px;
+  border: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  box-sizing: border-box;
 }
 .auth-v3-input-box:focus-within {
   border-color: #287D62;

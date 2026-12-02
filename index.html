@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202srt4" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261203authfix" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -4266,19 +4266,19 @@
                       <span style="font-size:13px; font-weight:700; color:#1F6A52;">✓ 이메일 인증 완료 (${escHtml(state.verified_email.slice(0,2))}***@${escHtml(state.verified_email.split('@')[1] || '')})</span>
                     </div>
                   ` : `
-                    <div style="display:flex; gap:8px;">
-                      <div class="auth-v3-input-box" style="flex:1;">
+                    <div class="auth-v3-inline-row">
+                      <div class="auth-v3-input-box">
                         <input id="signup_email" type="email" value="${escHtml(state.pending_email || '')}" placeholder="자주 쓰는 이메일 주소" />
                       </div>
-                      <button type="button" onclick="requestEmailOtp()" style="height:52px; padding:0 16px; border-radius:16px; border:none; background:#EEF8F3; color:#1F6A52; font-size:13px; font-weight:700; cursor:pointer; flex-shrink:0;">인증 요청</button>
+                      <button type="button" class="auth-v3-inline-btn" onclick="requestEmailOtp()" style="background:#EEF8F3; color:#1F6A52;">인증 요청</button>
                     </div>
                     ${state.auth_code_sent ? `
                       <div style="font-size:12px; color:#1F6A52; line-height:18px;">발송된 6자리 인증번호를 입력해주세요. (스팸메일함 확인)</div>
-                      <div style="display:flex; gap:8px;">
-                        <div class="auth-v3-input-box" style="flex:1;">
+                      <div class="auth-v3-inline-row">
+                        <div class="auth-v3-input-box">
                           <input id="signup_otp_code" placeholder="인증번호 6자리" inputmode="numeric" maxlength="6" />
                         </div>
-                        <button type="button" onclick="confirmEmailOtp()" style="height:52px; padding:0 16px; border-radius:16px; border:none; background:#287D62; color:#FFFFFF; font-size:13px; font-weight:700; cursor:pointer; flex-shrink:0;">인증 확인</button>
+                        <button type="button" class="auth-v3-inline-btn" onclick="confirmEmailOtp()" style="background:#287D62; color:#FFFFFF;">인증 확인</button>
                       </div>
                     ` : ""}
                   `}

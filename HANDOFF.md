@@ -207,3 +207,17 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
   - 확인하지 못한 것: Google Search Console 소유권 확인 및 주소 변경 신청(사용자 직접 진행 필요)
 - 다음 작업자 주의점:
   - 공개 페이지 경로가 추가될 경우 `sitemap.xml`에도 함께 반영할 것
+
+
+### 2026-12-03 · 안티그래비티 · 회원가입 3단계 이메일 '인증 요청 / 인증 확인' 버튼 모바일 잘림 수정
+- 브랜치 / 커밋: `main` 직접 반영 (같은 커밋에 본 기록 포함)
+- 바꾼 파일과 주요 내용:
+  - `css/styles.css`: `.auth-v3-field`, `.auth-v3-input-box`에 `min-width: 0; max-width: 100%; box-sizing: border-box;` 추가 및 `.auth-v3-inline-row` (`flex: 1 1 0%; min-width: 0; width: 0;`) · `.auth-v3-inline-btn` (`flex: 0 0 auto; white-space: nowrap;`) 신설
+  - `index.html`: 회원가입 3/3 이메일 입력 + `인증 요청` 행과 인증번호 6자리 + `인증 확인` 행에 `.auth-v3-inline-row` / `.auth-v3-inline-btn` 적용 (`styles.css?v=20261203authfix`)
+- 한 일:
+  - 안드로이드·아이폰(인스타그램 인앱 브라우저 포함) 좁은 모바일 화면에서 `flex: 1` 입력 박스의 `min-width: auto` 기본값 때문에 우측 `인증 요청`·`인증 확인` 버튼이 화면 밖으로 밀리거나 잘리던 문제를 수정함
+- 확인한 것 / 확인하지 못한 것:
+  - 확인한 것: 배포 후 360px/390px 모바일 뷰포트에서 잘림 없이 버튼 전체가 노출되는지 확인 예정
+  - 확인하지 못한 것: 실기기 안드로이드/iOS 인앱 브라우저
+- 다음 작업자 주의점:
+  - `.auth-v3-input-box`를 `display: flex` 행 안에 버튼과 나란히 놓을 때는 항상 `.auth-v3-inline-row` + `.auth-v3-inline-btn` 조합을 사용할 것
