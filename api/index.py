@@ -585,6 +585,42 @@ def _compute_gonggang_mates(db_obj: dict, viewer_id: str, now=None):
         return []
 
 
+# ---- 채팅 읽음 표시 (사람별) ----
+# 메시지의 read_by(읽은 멤버 id 목록)로 "아직 안 읽은 사람 수"를 계산한다.
+# read_by가 없는 예전 메시지는 기존 is_read 플래그를 "모두 읽음/아무도 안 읽음"으로 해석한다.
+def _room_member_ids(posts, apps, post_id) -> set:
+    members = set()
+    for p in posts or []:
+        if isinstance(p, dict) and int(p.get("id") or 0) == int(post_id):
+            members.add(str(p.get("author_id") or ""))
+            break
+    for a in apps or []:
+        if isinstance(a, dict) and int(a.get("post_id") or 0) == int(post_id) and a.get("status") == "승인됨":
+            members.add(str(a.get("applicant_id") or ""))
+    members.discard("")
+    return members
+
+
+def _msg_readers(m: dict, member_ids: set) -> set:
+    sender = str(m.get("sender_id") or "")
+    recipients = set(member_ids) - {sender}
+    rb = m.get("read_by")
+    if isinstance(rb, list):
+        return {str(x) for x in rb} & recipients
+    return recipients if m.get("is_read") else set()
+
+
+def _msg_read_fields(m: dict, viewer_id: str, member_ids: set):
+    """(뷰어 기준 is_read, 내가 보낸 메시지의 안 읽은 인원 수)"""
+    sender = str(m.get("sender_id") or "")
+    recipients = set(member_ids) - {sender}
+    readers = _msg_readers(m, member_ids)
+    unread = len(recipients - readers)
+    if str(viewer_id) == sender:
+        return (1 if unread == 0 else 0), unread
+    return (1 if str(viewer_id) in readers else 0), unread
+
+
 def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = False):
     if not isinstance(db_obj, dict):
         return None
@@ -760,6 +796,7 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
 
     # 5. 채팅: 수락된 참여자(방장 포함)에게만 해당 방 메시지 반환 (관리자 일반 응답에도 타인 방 메시지 미포함)
     safe_msgs = []
+    _room_members_cache = {}
     for m in msgs:
         pid = m.get("post_id")
         if pid is None:
@@ -767,6 +804,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
         ipid = int(pid)
         if ipid not in accepted_post_ids:
             continue
+        if ipid not in _room_members_cache:
+            _room_members_cache[ipid] = _room_member_ids(raw_posts, apps, ipid)
         if vid in [str(u) for u in (m.get("hidden_for") or [])]:
             continue
         is_del_all = bool(m.get("deleted_all"))
@@ -776,7 +815,7 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             "sender_id": "AI_BOT" if m.get("sender_id") == "AI_BOT" else pub_id(m.get("sender_id")),
             "text": "" if is_del_all else (_strip_html_tags(m.get("text")) if m.get("sender_id") == "AI_BOT" else str(m.get("text") or "")),
             "created_at": m.get("created_at"),
-            "is_read": int(m.get("is_read") or 0),
+            "is_read": _msg_read_fields(m, vid, _room_members_cache[ipid])[0],
             "edited": bool(m.get("edited")) and not is_del_all,
             "deleted_all": is_del_all,
             "reactions": {} if is_del_all else ({
@@ -785,6 +824,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
                 if isinstance(arr, list)
             } if isinstance(m.get("reactions"), dict) else {}),
         }
+        if str(m.get("sender_id") or "") == vid:
+            sm["unread_count"] = _msg_read_fields(m, vid, _room_members_cache[ipid])[1]
         if not is_del_all and isinstance(m.get("reply_to"), dict):
             sm["reply_to"] = {
                 "id": m["reply_to"].get("id"),
@@ -2203,6 +2244,7 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(403, {"ok": False, "message": "수락된 참여자만 이 대화방에 접근할 수 있습니다."})
                 return
             room_msgs = []
+            _poll_members = _room_member_ids(db_obj.get("posts"), db_obj.get("applications"), post_id)
             for m in (db_obj.get("messages") or []):
                 if not isinstance(m, dict) or int(m.get("post_id") or 0) != post_id:
                     continue
@@ -2215,7 +2257,7 @@ class handler(BaseHTTPRequestHandler):
                     "sender_id": "AI_BOT" if m.get("sender_id") == "AI_BOT" else _mask_uid(str(m.get("sender_id") or ""), actor_id),
                     "text": "" if is_del_all else (_strip_html_tags(m.get("text")) if m.get("sender_id") == "AI_BOT" else str(m.get("text") or "")),
                     "created_at": m.get("created_at"),
-                    "is_read": int(m.get("is_read") or 0),
+                    "is_read": _msg_read_fields(m, actor_id, _poll_members)[0],
                     "edited": bool(m.get("edited")) and not is_del_all,
                     "deleted_all": is_del_all,
                     "reactions": {} if is_del_all else ({
@@ -2230,6 +2272,8 @@ class handler(BaseHTTPRequestHandler):
                         "sender_label": str(m["reply_to"].get("sender_label") or "")[:24],
                         "text_preview": str(m["reply_to"].get("text_preview") or "")[:60],
                     }
+                if str(m.get("sender_id") or "") == actor_id:
+                    sm["unread_count"] = _msg_read_fields(m, actor_id, _poll_members)[1]
                 if m.get("sender_id") == "AI_BOT":
                     sm["kind"] = str(m.get("kind") or "ai_icebreaker")
                     if isinstance(m.get("suggestions"), list):
@@ -2491,6 +2535,7 @@ class handler(BaseHTTPRequestHandler):
                     "text": txt,
                     "created_at": time.strftime("%H:%M"),
                     "is_read": 0,
+                    "read_by": [],
                     "reactions": {},
                 }
                 raw_rt = data.get("reply_to")
@@ -2578,9 +2623,20 @@ class handler(BaseHTTPRequestHandler):
                 _finish_mutation(db_obj, actor_id, is_adm)
                 return
             else:
+                _mr_members = _room_member_ids(db_obj.get("posts"), db_obj.get("applications"), post_id)
                 for m in (db_obj.get("messages") or []):
                     if isinstance(m, dict) and int(m.get("post_id") or 0) == post_id and str(m.get("sender_id")) != actor_id and m.get("sender_id") != "AI_BOT":
-                        m["is_read"] = 1
+                        rb = m.get("read_by")
+                        if not isinstance(rb, list):
+                            if m.get("is_read"):
+                                continue  # 예전 방식으로 이미 '모두 읽음' 처리된 메시지
+                            rb = []
+                        if actor_id not in rb:
+                            rb.append(actor_id)
+                        m["read_by"] = rb
+                        # is_read는 '보낸 사람을 뺀 모든 멤버가 읽음'일 때만 1 (예전 클라이언트 호환)
+                        if (_mr_members - {str(m.get("sender_id"))}) <= {str(x) for x in rb}:
+                            m["is_read"] = 1
                 _finish_mutation(db_obj, actor_id, is_adm)
                 return
 

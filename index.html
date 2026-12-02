@@ -866,7 +866,7 @@
           u: Object.entries(DB.users || {}).map(([k, v]) => [k, v.nickname, v.manner_temp, v.report_count, Boolean(v.is_suspended), v.coffee_tickets, v.streak_days, v.boost_coupons, v.extra_post_coupons, (v.blocked_users || []).length]),
           p: (DB.posts || []).map(p => [p.id, p.status, p.title, p.is_boosted, p.boosted_at]),
           a: (DB.applications || []).map(a => [a.id, a.status]),
-          m: (DB.messages || []).map(m => [m.id, m.is_read, m.text, m.reactions]),
+          m: (DB.messages || []).map(m => [m.id, m.is_read, m.unread_count, m.text, m.reactions]),
           n: (DB.notifications || []).filter(n => String(n.user_id) === String(state.user_id)).map(n => [n.id, n.is_read]),
           pl: (DB.polls || []).map(p => [p.id, (p.votes_a || []).length, (p.votes_b || []).length]),
           t: (DB.plaza_talks || []).map(t => [t.id, (t.likes || []).length]),
@@ -10646,7 +10646,11 @@
         const isSameAsPrev = Boolean(prevMsg && prevMsg.sender_id !== "AI_BOT" && String(prevMsg.sender_id) === String(m.sender_id) && getTimeLabel(prevMsg) === timeStr);
         const isSameAsNext = Boolean(nextMsg && nextMsg.sender_id !== "AI_BOT" && String(nextMsg.sender_id) === String(m.sender_id) && getTimeLabel(nextMsg) === timeStr);
 
-        const isRead = isMe ? Boolean(m.is_read || (m.id <= lastPartnerTime)) : true;
+        // 내가 보낸 메시지의 '안 읽은 사람 수' (서버가 계산한 unread_count 우선, 없으면 1:1 방식으로 추정)
+        const unreadN = !isMe ? 0 : (m.unread_count !== undefined && Number.isFinite(Number(m.unread_count))
+          ? Math.max(0, Number(m.unread_count))
+          : ((m.is_read || (m.id <= lastPartnerTime)) ? 0 : 1));
+        const isRead = unreadN === 0;
         const showMeta = !isSameAsNext;
         const reactionsHtml = renderMsgReactionsHtml(m, postId, isMe);
         const quoteHtml = (!m.deleted_all && m.reply_to && m.reply_to.text_preview) ? `
@@ -10665,7 +10669,7 @@
               <div class="chat-bubble-col me">
                 <div class="chat-bubble-wrap me">
                   <div class="chat-meta me">
-                    <span class="chat-read-badge">${isRead ? '' : '<span style="color:#287D62; font-weight:700;">1</span>'}</span>
+                    <span class="chat-read-badge">${isRead ? '' : `<span style="color:#287D62; font-weight:700;">${unreadN}</span>`}</span>
                     ${showMeta ? `<span>${timeStr}</span>` : ""}
                   </div>
                   <div class="chat-bubble-me" style="${m.deleted_all ? 'opacity:0.65;' : ''}" title="${m.deleted_all ? '' : '클릭하여 공감·답장·수정·삭제'}" ${m.deleted_all ? '' : `onclick="toggleMsgReactionPicker(${m.id}, ${postId})"`}>${bodyHtml}</div>
@@ -10879,6 +10883,7 @@
         time: nowMs,
         created_at: createdAtStr,
         is_read: 0,
+        unread_count: Math.max(1, getPostAcceptedCount(findChatPostById(postId)) - 1),
         reactions: {}
       };
       if (activeReply) optimisticMsg.reply_to = activeReply;
@@ -12304,8 +12309,8 @@
         const data = await res.json();
         if (data && data.ok && Array.isArray(data.messages)) {
           const prevRoomMsgs = (DB.messages || []).filter(m => Number(m.post_id) === pid);
-          const prevSig = JSON.stringify(prevRoomMsgs.filter(m => Number(m.id) > 0).map(m => [m.id, m.text, m.edited, m.deleted_all, m.is_read, m.reactions]));
-          const nextSig = JSON.stringify(data.messages.map(m => [m.id, m.text, m.edited, m.deleted_all, m.is_read, m.reactions]));
+          const prevSig = JSON.stringify(prevRoomMsgs.filter(m => Number(m.id) > 0).map(m => [m.id, m.text, m.edited, m.deleted_all, m.is_read, m.unread_count, m.reactions]));
+          const nextSig = JSON.stringify(data.messages.map(m => [m.id, m.text, m.edited, m.deleted_all, m.is_read, m.unread_count, m.reactions]));
           if (prevSig !== nextSig) {
             // 전송 중인 낙관적 임시 말풍선(음수 ID)은 보존하고 서버 확정 메시지와 병합
             const pendingTempMsgs = prevRoomMsgs.filter(m => Number(m.id) < 0 && !data.messages.some(sm => String(sm.sender_id) === String(state.user_id) && sm.text === m.text));
