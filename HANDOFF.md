@@ -191,3 +191,19 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
   - 확인하지 못한 것: Vercel 대시보드 내 `uladaemo.app` 도메인 연결 완전 제거 여부(대시보드 로그인 없이도 308 리다이렉트로 단일 도메인 진입 보장)
 - 다음 작업자 주의점:
   - `RESEND_FROM_EMAIL`의 기본값 `noreply@uladaemo.app`은 Resend에서 `uldaemo.app` 도메인 DNS 인증이 완료된 것을 확인하기 전에는 임의로 바꾸지 말 것
+
+
+### 2026-12-02 · 안티그래비티 · 구글 SEO 공식 도메인(www.uldaemo.app) 색인 보강
+- 브랜치 / 커밋: `main` 직접 반영 (같은 커밋에 본 기록 포함)
+- 바꾼 파일과 주요 내용:
+  - `robots.txt` (신규): 크롤러 허용(`/api/` 제외) 및 `Sitemap: https://www.uldaemo.app/sitemap.xml` 선언
+  - `sitemap.xml` (신규): 공식 도메인 `https://www.uldaemo.app/` 및 정책 센터 4탭 URL 등록
+  - `vercel.json`: `robots.txt`, `sitemap.xml` 정적 빌드 및 MIME 타입 라우팅 추가
+  - `index.html`: `og:url`, `og:site_name` 및 Google 사이트명 인식용 `WebSite` JSON-LD(`name: "울대모"`, `url: "https://www.uldaemo.app/"`) 추가
+- 한 일:
+  - 구글 검색 결과가 기존 `uladaemo.app`에서 신규 공식 도메인 `www.uldaemo.app` 및 사이트명 `울대모`로 빠르게 교체되도록 표준 SEO 파일과 구조화 데이터를 보강함
+- 확인한 것 / 확인하지 못한 것:
+  - 확인한 것: `vercel.json`·`sitemap.xml` 파싱 통과, 실서비스 `/robots.txt` 및 `/sitemap.xml` HTTP 200 응답 확인 예정
+  - 확인하지 못한 것: Google Search Console 소유권 확인 및 주소 변경 신청(사용자 직접 진행 필요)
+- 다음 작업자 주의점:
+  - 공개 페이지 경로가 추가될 경우 `sitemap.xml`에도 함께 반영할 것
