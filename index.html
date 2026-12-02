@@ -10341,39 +10341,53 @@
       return (DB.messages || []).some(m => Number(m.post_id) === pid && String(m.sender_id) === myId && !m.deleted_all && String(m.text || "").includes("도착했어요"));
     }
 
+    const ARRIVAL_RADIUS_M = 220;
+
+    // 도착 인증: 현재 위치가 약속 장소 반경 안일 때만 "도착했어요" 메시지를 보낸다.
+    // (사생활 보호: 실제 좌표는 서버로 보내지 않고 반경 내 여부만 기록)
     function markChatArrival(postId) {
       const pid = Number(postId);
-      const already = hasUserSentArrivalMsg(pid);
-      state[`chat_arrived_${pid}`] = true;
-      if (!already) {
-        sendQuickChatPhrase(pid, "도착했어요! 지금 도착해서 기다리고 있어요 🙌");
-      }
-      render();
-      // 현장 도착 GPS 반경 검증 (사생활 보호: 실제 좌표는 전송하지 않고 약속 장소 반경 220m 이내 여부만 기록)
+      if (hasUserSentArrivalMsg(pid) || state[`chat_arrival_checking_${pid}`]) return;
       const post = (DB.posts || []).find(p => Number(p.id) === pid);
-      if (navigator && navigator.geolocation && post && typeof getBuildingCoords === "function" && typeof calcDistanceMeters === "function") {
-        const targetCoords = getBuildingCoords(post.location);
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const distM = calcDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetCoords[0], targetCoords[1]);
-            const isVerified = distM <= 220;
-            callApiAction("checkin_arrival", { post_id: pid, gps_verified: isVerified }).then((r) => {
-              if (r && r.ok && isVerified) {
-                showToast("📍 약속 장소 현장 도착 인증이 완료되었어요 (허위 노쇼 신고 보호)");
-              }
-            }).catch(() => {});
-          },
-          () => {
-            callApiAction("checkin_arrival", { post_id: pid, gps_verified: null }).catch(() => {});
-          },
-          { enableHighAccuracy: true, timeout: 4500, maximumAge: 60000 }
-        );
-      } else {
-        callApiAction("checkin_arrival", { post_id: pid, gps_verified: null }).catch(() => {});
+      if (!post) return;
+      if (!(navigator && navigator.geolocation)) {
+        showToast("이 기기에서는 위치를 확인할 수 없어 도착 인증을 할 수 없어요.");
+        return;
       }
+      const targetCoords = getBuildingCoords(post.location);
+      state[`chat_arrival_checking_${pid}`] = true;
+      showToast("📍 현재 위치를 확인하고 있어요...");
+      const done = () => { state[`chat_arrival_checking_${pid}`] = false; };
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          done();
+          const distM = calcDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetCoords[0], targetCoords[1]);
+          if (distM > ARRIVAL_RADIUS_M) {
+            showToast(`아직 약속 장소(${post.location})와 떨어져 있어요. 근처에 도착하면 눌러주세요.`);
+            callApiAction("checkin_arrival", { post_id: pid, gps_verified: false }).catch(() => {});
+            return;
+          }
+          state[`chat_arrived_${pid}`] = true;
+          sendQuickChatPhrase(pid, "도착했어요! 지금 도착해서 기다리고 있어요 🙌");
+          render();
+          callApiAction("checkin_arrival", { post_id: pid, gps_verified: true }).then((r) => {
+            if (r && r.ok) showToast("📍 약속 장소 현장 도착 인증이 완료되었어요 (허위 노쇼 신고 보호)");
+          }).catch(() => {});
+        },
+        () => {
+          done();
+          showToast("위치 권한을 허용해야 도착 인증을 할 수 있어요. 브라우저 설정에서 위치를 켜주세요.");
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      );
     }
 
     function sendQuickChatPhrase(postId, phrase) {
+      // '도착했어요' 문구는 위치 인증을 거친 경우에만 보낼 수 있다 (인증 함수가 직접 보내는 문구는 제외)
+      if (String(phrase).includes("도착했어요") && !String(phrase).startsWith("도착했어요!")) {
+        markChatArrival(postId);
+        return;
+      }
       const input = document.getElementById(`chat_in_${postId}`);
       if (!input) return;
       input.value = phrase;
