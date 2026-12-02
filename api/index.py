@@ -361,6 +361,87 @@ def _profile_flag(user_obj: dict, key: str, default: bool) -> bool:
     return v if isinstance(v, bool) else default
 
 
+def _post_meet_passed(p: dict, now_kst) -> bool:
+    """약속 시각(KST)이 지났는지. 시각을 못 읽으면 종료·마감 상태로 판단한다."""
+    import datetime
+    md = str(p.get("meet_date") or "").strip()
+    mt = str(p.get("meet_time") or "").strip()
+    try:
+        if md and mt and ":" in mt:
+            kst = datetime.timezone(datetime.timedelta(hours=9))
+            dt = datetime.datetime.strptime(f"{md} {mt[:5]}", "%Y-%m-%d %H:%M").replace(tzinfo=kst)
+            return now_kst >= dt
+    except Exception:
+        pass
+    return str(p.get("status") or "") in ("종료", "마감")
+
+
+# 신뢰 지표용 후기 키워드 → 화면 라벨 (타인 프로필 시트에 막대로 보여줌)
+_PRAISE_LABELS = (
+    ("시간 약속을 잘 지켜요", "약속 시간을 잘 지켜요"),
+    ("대화가 즐거워요", "대화가 편안해요"),
+    ("친절해요", "친절하고 매너가 좋아요"),
+    ("배려심이 넘쳐요", "배려심이 있어요"),
+)
+_RELIABILITY_MIN_MEETS = 5  # 이 횟수 미만이면 약속 이행률 대신 '신규 학우'로 표시
+
+
+def _compute_public_stats(posts, apps, reviews, users, review_queue):
+    """학우별 공개 행동 기록. 학번·후기 원문 없이 집계값만 만든다.
+    meets: 약속 시각이 지난 번개에 실제 매칭돼 참여한 횟수 (취소된 번개·혼자 연 번개 제외)
+    reliability: (참여 - 확정 노쇼) / 참여, 참여 5회 미만이면 None
+    praise: 후기 키워드별 받은 횟수 (후기없음 제외)"""
+    import datetime
+    now_kst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
+    approved = {}
+    for a in apps:
+        if a.get("status") == "승인됨" and a.get("post_id") is not None:
+            approved.setdefault(int(a.get("post_id")), []).append(str(a.get("applicant_id") or ""))
+    meets = {}
+    for p in posts:
+        pid = p.get("id")
+        if pid is None or str(p.get("status") or "") == "취소됨":
+            continue
+        members = approved.get(int(pid)) or []
+        if not members or not _post_meet_passed(p, now_kst):
+            continue
+        for uid in {str(p.get("author_id") or ""), *members}:
+            if uid:
+                meets[uid] = meets.get(uid, 0) + 1
+    praise = {}
+    for r in reviews:
+        if r.get("is_none"):
+            continue
+        uid = str(r.get("to_id") or "")
+        kw = str(r.get("keyword") or "")
+        if uid and kw and kw != "후기없음":
+            bucket = praise.setdefault(uid, {})
+            bucket[kw] = bucket.get(kw, 0) + 1
+    queue_noshow = {}
+    for q in review_queue or []:
+        if isinstance(q, dict) and q.get("report_type") == "noshow" and q.get("status") in ("gps_confirmed", "confirmed"):
+            alias = str(q.get("target_alias") or "")
+            queue_noshow[alias] = queue_noshow.get(alias, 0) + 1
+    out = {}
+    for uid, u in (users or {}).items():
+        if not isinstance(u, dict):
+            continue
+        uid = str(uid)
+        n_meets = meets.get(uid, 0)
+        noshow = max(int(u.get("noshow_count") or 0), queue_noshow.get(_mask_uid(uid), 0))
+        reliability = None
+        if n_meets >= _RELIABILITY_MIN_MEETS:
+            reliability = max(0, min(100, round((n_meets - min(noshow, n_meets)) * 100 / n_meets)))
+        bucket = praise.get(uid, {})
+        out[uid] = {
+            "meets": n_meets,
+            "reliability": reliability,
+            "praise_total": sum(bucket.values()),
+            "praise": [[label, bucket.get(kw, 0)] for kw, label in _PRAISE_LABELS],
+        }
+    return out
+
+
 def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = False):
     if not isinstance(db_obj, dict):
         return None
@@ -439,6 +520,8 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             badges.append("따뜻한 매너")
         return badges
 
+    public_stats = _compute_public_stats(raw_posts, apps, reviews, users, db_obj.get("admin_review_queue"))
+
     # 2. 회원 응답 필터링 (일반 학생·관리자 공통):
     #    - 본인: 본인 프로필 전체(pw_hash 제외, role/report_count/bonus_score/streak_days 포함)
     #    - 타인(신청 대기중 포함 미승인 상태): nickname, avatar, manner_temp, verified_badges만
@@ -455,6 +538,7 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             su["has_pw"] = bool(u.get("pw_hash"))
             su["role"] = "admin" if _is_admin_user(u) else "user"
             su["verified_badges"] = _public_verified_badges(u)
+            su["public_stats"] = public_stats.get(uid_str)
             su["show_college"] = _profile_flag(u, "show_college", True)
             su["show_department"] = _profile_flag(u, "show_department", False)
             su.pop("pw_hash", None)
@@ -470,10 +554,15 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
                 "avatar": str(u.get("avatar") or "🐶"),
                 "manner_temp": float(u.get("manner_temp") if u.get("manner_temp") is not None else 36.5),
                 "verified_badges": _public_verified_badges(u),
+                "public_stats": public_stats.get(uid_str),
             }
+            _college, _dept_name = _split_college_dept(u.get("department"))
+            if _college:
+                # 블라인드(수락 전)에는 큰 분류인 단과대까지만 보여준다.
+                su["college"] = _college
             if uid_str in accepted_partner_ids:
-                # 단과대·학과는 수락 후에도 상대가 켠 항목만 내려준다 (기본: 단과대 ON, 학과 OFF)
-                _college, _dept_name = _split_college_dept(u.get("department"))
+                # 수락 후에는 상대의 공개 설정을 따른다 (기본: 단과대 ON, 학과 OFF). 단과대를 끈 학우는 수락 후 숨긴다.
+                su.pop("college", None)
                 if _college and _profile_flag(u, "show_college", True):
                     su["college"] = _college
                 if _dept_name and _profile_flag(u, "show_department", False):
@@ -2502,6 +2591,8 @@ class handler(BaseHTTPRequestHandler):
                     rep_by.append(actor_id)
                 target["reported_by"] = rep_by
                 target["report_count"] = len(rep_by)
+                if report_type == "noshow":
+                    target["noshow_count"] = int(target.get("noshow_count") or 0) + 1
                 target["manner_temp"] = max(0.0, round(float(target.get("manner_temp") or 36.5) - 3.0, 1))
                 if target["report_count"] >= 3:
                     target["is_suspended"] = True

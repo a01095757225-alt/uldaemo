@@ -6469,3 +6469,15 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .ups-link { border: none; background: none; padding: 6px 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--text-secondary); cursor: pointer; }
 .ups-link.danger { color: #E02020; }
 .ups-link:not(:disabled):hover { filter: none !important; text-decoration: underline; }
+
+/* 학우 프로필 시트: 행동 기록 */
+.ups-stat.is-new b { font-size: var(--fs-md); color: #287D62; line-height: 1.55; }
+.ups-stat.is-new span { font-size: 10.5px; }
+.ups-badge { font-size: var(--fs-xs); font-weight: 700; color: #4E5968; background: #F2F4F6; padding: 4px 10px; border-radius: 999px; }
+.ups-badge.is-zero { color: #1F6A52; background: #E3F6EC; }
+.ups-bar-row { margin-bottom: 12px; }
+.ups-bar-top { display: flex; justify-content: space-between; font-size: var(--fs-sm); color: #4E5968; margin-bottom: 6px; }
+.ups-bar-top b { color: var(--text-primary); font-weight: 800; }
+.ups-bar { height: 8px; border-radius: 999px; background: #F2F4F6; overflow: hidden; }
+.ups-bar i { display: block; height: 100%; border-radius: 999px; background: #287D62; }
+.ups-empty { font-size: var(--fs-sm); color: var(--text-secondary); background: #F7F9F8; border-radius: 12px; padding: 14px; line-height: 1.5; }

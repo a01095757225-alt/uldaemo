@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202ups2" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202ups3" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -555,6 +555,7 @@
               avatar: u.avatar || "🐶",
               manner_temp: u.manner_temp != null ? u.manner_temp : 36.5,
               verified_badges: Array.isArray(u.verified_badges) ? u.verified_badges : [],
+              ...(u.public_stats ? { public_stats: u.public_stats } : {}),
               ...(u.college ? { college: u.college } : {}),
               ...(u.department ? { department: u.department } : {}),
               ...(u.mbti ? { mbti: u.mbti } : {}),
@@ -1645,26 +1646,34 @@
       const u = (DB.users || {})[v.uid];
       if (!u) return "";
       const isMe = String(v.uid) === String(state.user_id);
-      const st = getUserStatsAndBadges(v.uid);
       const temp = resolveUserTempForTier(v.uid);
       const tier = getTierByTemp(temp !== undefined ? temp : u.manner_temp);
       const avatar = String(u.avatar || "🐶").split(" ")[0];
       const post = v.postId ? (DB.posts || []).find(p => Number(p.id) === Number(v.postId)) : null;
       const isHost = post && String(post.author_id) === String(v.uid);
       const together = isMe || isAcceptedTogether(state.user_id, v.uid);
-      const earnedBadges = (st.badges || []).filter(b => b.earned !== false).length;
+      // 행동 기록은 서버가 집계한 공개 통계만 쓴다 (타인의 후기·신청 원본은 내려오지 않으므로 화면에서 직접 계산하지 않는다)
+      const ps = u.public_stats || { meets: 0, reliability: null, praise_total: 0, praise: [] };
       const title = isMe ? `${u.nickname || "나"} (나)` : `${tier.tier === 5 ? "👑 " : ""}${tier.name}`;
+      // 블라인드(수락 전)는 단과대까지만. 수락 후에는 서버가 상대의 공개 설정(단과대/학과)대로만 내려준다.
+      const affil = [u.college, u.department].filter(Boolean).join(" · ");
       const subParts = [];
-      if (isHost) subParts.push("이 번개의 방장");
-      subParts.push(isMe ? "다른 학우에게는 블라인드로 보여요" : (together ? "함께 번개한 학우" : "블라인드 프로필"));
+      if (isHost) subParts.push("방장");
+      if (affil) subParts.push(affil);
+      else if (!isHost) subParts.push(together ? "함께 번개한 학우" : "블라인드 프로필");
       const bio = String(u.bio || "").trim();
-      const badgesHtml = renderVerifiedBadgePills(v.uid, 4);
-      const stat = (num, label) => `<div class="ups-stat"><b>${num}</b><span>${label}</span></div>`;
-      const praise = [
-        ["즐거운 대화", st.talkPraiseCnt],
-        ["시간 약속", st.timePraiseCnt],
-        ["친절한 매너", st.kindPraiseCnt]
-      ].filter(x => x[1] > 0);
+      const badges = (Array.isArray(u.verified_badges) ? u.verified_badges : []).filter(b => b !== "학교 인증");
+      const badgeChips = badges.map(b => `<span class="ups-badge ${b === "노쇼 ZERO" ? "is-zero" : ""}">${b === "노쇼 ZERO" ? "✅ " : ""}${escHtml(b)}</span>`).join("");
+      const isNew = ps.reliability === null || ps.reliability === undefined;
+      const stat = (num, label, cls = "") => `<div class="ups-stat ${cls}"><b>${num}</b><span>${label}</span></div>`;
+      const maxPraise = Math.max(1, ...ps.praise.map(x => Number(x[1]) || 0));
+      const praiseRows = ps.praise_total > 0
+        ? ps.praise.map(([label, n]) => `
+            <div class="ups-bar-row">
+              <div class="ups-bar-top"><span>${escHtml(label)}</span><b>${Number(n)}회</b></div>
+              <div class="ups-bar"><i style="width:${Math.round((Number(n) / maxPraise) * 100)}%"></i></div>
+            </div>`).join("")
+        : `<div class="ups-empty">아직 받은 후기가 없어요. 첫 만남 후 후기가 쌓이면 여기에 보여요.</div>`;
       const label = "이 학우";
       return `
         <div class="ups-backdrop" onclick="if(event.target===this) closeUserProfileSheet()">
@@ -1676,18 +1685,18 @@
               <div style="min-width:0;">
                 <div class="ups-name">${escHtml(title)} ${renderSeedTempBadge(temp !== undefined ? temp : u.manner_temp)}</div>
                 <div class="ups-sub">${escHtml(subParts.join(" · "))}</div>
+                ${badgeChips ? `<div class="ups-chips" style="margin-top:8px;">${badgeChips}</div>` : ""}
               </div>
             </div>
             ${bio ? `<div class="ups-bio">“${escHtml(bio)}”</div>` : ""}
-            <div class="ups-gauge">${renderTempGauge(temp !== undefined ? temp : u.manner_temp, true)}</div>
             <div class="ups-stats">
-              ${stat(st.validMeets, "번개 참여")}
-              ${stat(st.totalPraiseCnt, "받은 칭찬")}
-              ${stat(`${earnedBadges}/4`, "인증 뱃지")}
+              ${stat(`${ps.meets}회`, "참여 완료")}
+              ${isNew ? stat("신규 학우", `참여 ${5}회부터 이행률 표시`, "is-new") : stat(`${ps.reliability}%`, "약속 이행률")}
+              ${stat(`${tier.displayTemp}°`, "매너온도")}
             </div>
-            ${praise.length ? `<div class="ups-sec">받은 칭찬</div><div class="ups-chips">${praise.map(x => `<span class="ups-chip">${escHtml(x[0])} <b>${x[1]}</b></span>`).join("")}</div>` : ""}
-            ${badgesHtml ? `<div class="ups-sec">인증 뱃지</div><div class="ups-chips">${badgesHtml}</div>` : ""}
-            <div class="ups-safe">🎭 이름·학과·연락처는 프로필에 보이지 않아요. 대화는 앱 안에서만 해요.</div>
+            <div class="ups-sec">함께한 사람들의 평가</div>
+            ${praiseRows}
+            <div class="ups-safe">🎭 이름·연락처는 보이지 않아요. 대화는 앱 안에서만 해요.</div>
             ${!isMe ? `
               <div class="ups-actions">
                 <button type="button" class="ups-link danger" onclick="state.user_profile_view=null; reportContentOrUser('${escHtml(v.uid)}', '${label}', { postId: ${post ? post.id : "null"}, context: 'profile', defaultType: 'chat_abuse' })">신고하기</button>
@@ -11288,7 +11297,7 @@
                   <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 0;">
                     <div style="min-width:0;">
                       <div style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary);">${label}</div>
-                      <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">수락한 번개에서만 보여요</div>
+                      <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">${key === 'show_college' ? '수락 전엔 큰 분류만 보이고, 수락 후엔 이 설정을 따라요' : '수락한 번개에서만 보여요'}</div>
                     </div>
                     <button type="button" class="map-v3-switch" role="switch" aria-checked="${on}" aria-label="${label}" onclick="toggleProfileVisibility('${key}')">
                       <span class="map-v3-switch-track ${on ? 'on' : ''}"><span class="map-v3-switch-knob"></span></span>
