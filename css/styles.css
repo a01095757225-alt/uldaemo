@@ -6372,8 +6372,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .cafe-card.is-dim:not(.is-expanded) .cafe-card-time { color: #A3ABB5; }
 .cafe-card-head {
   display: block; width: 100%; text-align: left;
-  background: none; border: none; cursor: pointer;
-  padding: 16px 18px 6px; font: inherit; color: inherit;
+  padding: 16px 18px 6px; font: inherit; color: inherit; cursor: default;
 }
 .cafe-card-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .cafe-card-title { font-size: var(--fs-md); font-weight: 800; color: var(--text-primary); }
@@ -6408,8 +6407,6 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 /* 글자형 버튼과 카드 전체가 버튼인 영역: 네모 그림자·떠오름 없이 색만 바뀜 */
 @media (hover: hover) and (pointer: fine) {
   .cafe-more-btn:not(:disabled):hover { filter: none !important; color: #287D62; }
-  .cafe-card-head:not(:disabled):hover { filter: none !important; }
   .cafe-card:not(.is-live):hover { border-color: #C5E6D6; }
 }
-.cafe-more-btn:not(:disabled):active,
-.cafe-card-head:not(:disabled):active { transform: none !important; opacity: 0.7; }
+.cafe-more-btn:not(:disabled):active { transform: none !important; opacity: 0.7; }
