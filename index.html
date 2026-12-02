@@ -57,7 +57,7 @@
   <script src="/js/icons.js?v=20261202col1"></script>
   <script src="/js/data.js?v=20261118"></script>
   <script src="/js/effects.js?v=20261118"></script>
-  <script src="/js/timetable.js?v=20261202tt9"></script>
+  <script src="/js/timetable.js?v=20261202tt10"></script>
   <script>
     window.onerror = function(msg, url, line, col, error) {
       console.error("Global JS Error:", msg, line, col, error);
@@ -846,6 +846,9 @@
         if (data && data.ok && data.db) {
           applyServerSnapshot(data.db);
         }
+        if (data && Array.isArray(data.gonggang_mates) && typeof setServerGonggangMates === "function") {
+          setServerGonggangMates(data.gonggang_mates);
+        }
         return Object.assign({ status: res.status }, data);
       } catch (e) {
         return { ok: false, status: 0, message: "서버 연결에 실패했습니다." };
@@ -866,7 +869,8 @@
           m: (DB.messages || []).map(m => [m.id, m.is_read, m.text, m.reactions]),
           n: (DB.notifications || []).filter(n => String(n.user_id) === String(state.user_id)).map(n => [n.id, n.is_read]),
           pl: (DB.polls || []).map(p => [p.id, (p.votes_a || []).length, (p.votes_b || []).length]),
-          t: (DB.plaza_talks || []).map(t => [t.id, (t.likes || []).length])
+          t: (DB.plaza_talks || []).map(t => [t.id, (t.likes || []).length]),
+          g: (state && Array.isArray(state._gg_mates)) ? state._gg_mates.map(m => [m.uid, m.overlap_hours, m.today_hours, m.highlight_text]) : null
         });
       } catch (e) {
         return "";
@@ -903,6 +907,9 @@
               .map(a => a.id)
           );
           applyServerSnapshot(data.db);
+          if (Array.isArray(data.gonggang_mates) && typeof setServerGonggangMates === "function") {
+            setServerGonggangMates(data.gonggang_mates);
+          }
           const sigAfter = getDbStateSignature();
 
           // 내 참여 신청이 방금 '승인됨'으로 바뀌었다면 즉시 토스트 안내

@@ -313,8 +313,54 @@ function computeFreeOverlap(uidA, uidB) {
   };
 }
 
+// 서버(load_db / update_profile 응답)가 계산해 준 공강 메이트를 저장한다.
+// 다른 학우의 시간표 원본은 내려오지 않으므로 서버 값이 기본 경로다.
+function setServerGonggangMates(list) {
+  if (!Array.isArray(list) || !state || !state.user_id) return;
+  state._gg_mates = list;
+  state._gg_mates_uid = String(state.user_id);
+}
+
+function getServerGonggangMates() {
+  if (!state || !state.user_id || !Array.isArray(state._gg_mates)) return null;
+  if (state._gg_mates_uid !== String(state.user_id)) return null;
+  const me = DB.users[state.user_id] || {};
+  const blocked = new Set((me.blocked_users || []).map(String));
+  return state._gg_mates
+    .filter(m => m && m.uid && !blocked.has(String(m.uid)))
+    .map(m => ({
+      uid: String(m.uid),
+      user: DB.users[m.uid] || { nickname: "학우", manner_temp: 36.5 },
+      overlap: {
+        overlapHours: Number(m.overlap_hours) || 0,
+        pct: Number(m.pct) || 0,
+        todayHours: Number(m.today_hours) || 0,
+        highlightText: String(m.highlight_text || ""),
+        dayOverlaps: Array.isArray(m.day_overlaps) ? m.day_overlaps : [],
+        bestMeetDate: String(m.best_meet_date || getTodayStr()),
+        bestMeetTime: String(m.best_meet_time || "12:00")
+      }
+    }));
+}
+
+// 공강 메이트 탭을 열 때 새로 가입·저장한 학우까지 반영되도록 한 번 최신화
+function refreshGonggangMates() {
+  if (typeof pullFromCloud === "function" && typeof getSessionToken === "function" && getSessionToken()) {
+    pullFromCloud(true);
+  }
+}
+
+function openGonggangMatesTab() {
+  state.timetable_tab = "mates";
+  render();
+  refreshGonggangMates();
+}
+
 function getGonggangMates() {
   if (!state.user_id || !hasUserTimetable(state.user_id)) return [];
+  const serverMates = getServerGonggangMates();
+  if (serverMates) return serverMates;
+  // 예비 경로: 서버 값이 아직 없을 때(데모·오프라인) 화면에 있는 시간표로 계산
   const mates = [];
   Object.keys(DB.users || {}).forEach(uid => {
     if (String(uid) === String(state.user_id)) return;
@@ -383,6 +429,7 @@ function openTimetableModal(tab) {
   state.timetable_tab = tab || "edit";
   state.active_modal = "timetable";
   render();
+  if (state.timetable_tab === "mates") refreshGonggangMates();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1082,7 +1129,7 @@ function renderTimetableModal() {
         </div>
       ` : `
         <div class="tt-v3-seg" role="tablist">
-          <button type="button" class="tt-v3-seg-btn ${curTab === 'mates' ? 'active' : ''}" onclick="state.timetable_tab='mates'; render();">공강 메이트${hasSaved ? ` ${mates.length}` : ''}</button>
+          <button type="button" class="tt-v3-seg-btn ${curTab === 'mates' ? 'active' : ''}" onclick="openGonggangMatesTab();">공강 메이트${hasSaved ? ` ${mates.length}` : ''}</button>
           <button type="button" class="tt-v3-seg-btn ${curTab === 'edit' ? 'active' : ''}" onclick="ensureTimetableDrafts(); state.timetable_tab='edit'; render();">내 시간표</button>
         </div>
         ${curTab === 'edit' ? editorHtml : matesSectionHtml}

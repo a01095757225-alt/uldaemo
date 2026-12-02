@@ -13,6 +13,7 @@ import hmac
 import hashlib
 import base64
 from concurrent.futures import ThreadPoolExecutor
+import datetime as _dt
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.header import Header
@@ -440,6 +441,148 @@ def _compute_public_stats(posts, apps, reviews, users, review_queue):
             "praise": [[label, bucket.get(kw, 0)] for kw, label in _PRAISE_LABELS],
         }
     return out
+
+
+# ---- 공강 메이트 (서버 계산) ----
+# 상대의 시간표 원본은 응답에 내려가지 않으므로 겹침은 서버에서만 계산하고, "나와 겹치는 시간대"만 돌려준다.
+# 규칙: 월~금, period 1~11(=9시~19시대 한 시간 단위). 그 한 시간에 수업이 조금이라도 걸치면 수업 중.
+_TT_DAYS = ("월", "화", "수", "목", "금")
+_TT_PERIODS = tuple(range(1, 12))
+_KST = _dt.timezone(_dt.timedelta(hours=9))
+
+
+def _tt_busy_map(u: dict):
+    """사용자의 요일별 수업 period 집합. timetable_saved가 아니면 None."""
+    if not isinstance(u, dict) or not u.get("timetable_saved"):
+        return None
+    busy = {d: set() for d in _TT_DAYS}
+    blocks = u.get("timetable_blocks")
+    if isinstance(blocks, list) and blocks:
+        for b in blocks:
+            if not isinstance(b, dict) or b.get("day") not in busy:
+                continue
+            try:
+                sm = int(b.get("start_min"))
+                em = int(b.get("end_min"))
+            except Exception:
+                continue
+            if em <= sm:
+                continue
+            for h in range(max(9, sm // 60), min(19, (em - 1) // 60) + 1):
+                busy[b["day"]].add(h - 8)
+    else:
+        tt = u.get("timetable")
+        if not isinstance(tt, dict):
+            return None
+        for d in _TT_DAYS:
+            for p in (tt.get(d) or []) if isinstance(tt.get(d), list) else []:
+                try:
+                    ip = int(p)
+                except Exception:
+                    continue
+                if ip in _TT_PERIODS:
+                    busy[d].add(ip)
+    return busy
+
+
+def _tt_format_ranges(periods) -> str:
+    ps = sorted(periods)
+    if not ps:
+        return ""
+    ranges = []
+    start = end = ps[0]
+    for p in ps[1:]:
+        if p == end + 1:
+            end = p
+        else:
+            ranges.append((start, end))
+            start = end = p
+    ranges.append((start, end))
+    return ", ".join(f"{8 + s:02d}:00~{9 + e:02d}:00" for s, e in ranges)
+
+
+def _safe_temp(v) -> float:
+    try:
+        return float(v) if v is not None else 36.5
+    except Exception:
+        return 36.5
+
+
+def _compute_gonggang_mates(db_obj: dict, viewer_id: str, now=None):
+    """요청한 본인 기준 공강 메이트 목록. 시간표가 없거나 저장하지 않았으면 빈 목록."""
+    try:
+        users = (db_obj or {}).get("users") or {}
+        vid = str(viewer_id or "").strip()
+        me = users.get(vid)
+        my_busy = _tt_busy_map(me)
+        if my_busy is None:
+            return []
+        now_kst = (now or _dt.datetime.now(_KST)).astimezone(_KST)
+        today = now_kst.date()
+        tomorrow = today + _dt.timedelta(days=1)
+        wd_names = ("월", "화", "수", "목", "금", "토", "일")
+        today_day = wd_names[today.weekday()]
+        tm_day = wd_names[tomorrow.weekday()]
+        my_free = {d: [p for p in _TT_PERIODS if p not in my_busy[d]] for d in _TT_DAYS}
+        my_total_free = sum(len(v) for v in my_free.values())
+        my_blocked = {str(x) for x in (me.get("blocked_users") or [])}
+
+        mates = []
+        for uid, u in users.items():
+            uid_s = str(uid)
+            if uid_s == vid or uid_s in my_blocked or not isinstance(u, dict):
+                continue
+            if u.get("is_suspended") or (not _is_admin_user(u) and int(u.get("report_count") or 0) >= 3):
+                continue
+            if vid in {str(x) for x in (u.get("blocked_users") or [])}:
+                continue
+            other_busy = _tt_busy_map(u)
+            if other_busy is None:
+                continue
+            day_overlaps = []
+            total = 0
+            today_ps, tm_ps = [], []
+            for d in _TT_DAYS:
+                shared = [p for p in my_free[d] if p not in other_busy[d]]
+                if not shared:
+                    continue
+                total += len(shared)
+                day_overlaps.append({"day": d, "periods": shared})
+                if d == today_day:
+                    today_ps = shared
+                if d == tm_day:
+                    tm_ps = shared
+            if total == 0:
+                continue
+            if today_ps:
+                meet_date, meet_p = today, today_ps[0]
+                hl = f"오늘 {_tt_format_ranges(today_ps)} 공강 겹침"
+            elif tm_ps:
+                meet_date, meet_p = tomorrow, tm_ps[0]
+                hl = f"내일 {_tt_format_ranges(tm_ps)} 공강 겹침"
+            else:
+                first = day_overlaps[0]
+                diff = (_TT_DAYS.index(first["day"]) - today.weekday()) % 7 or 7
+                meet_date, meet_p = today + _dt.timedelta(days=diff), first["periods"][0]
+                hl = f"{first['day']} {_tt_format_ranges(first['periods'])} 공강 겹침"
+            mt = u.get("manner_temp")
+            mates.append({
+                "uid": _mask_uid(uid_s, vid),
+                "overlap_hours": total,
+                "pct": min(99, round(total / max(1, my_total_free) * 100)),
+                "today_hours": len(today_ps),
+                "highlight_text": hl,
+                "day_overlaps": day_overlaps,
+                "best_meet_date": meet_date.isoformat(),
+                "best_meet_time": f"{8 + meet_p:02d}:00",
+                "_temp": _safe_temp(mt),
+            })
+        mates.sort(key=lambda m: (-m["today_hours"], -m["overlap_hours"], -m["_temp"]))
+        for m in mates:
+            m.pop("_temp", None)
+        return mates
+    except Exception:
+        return []
 
 
 def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = False):
@@ -1737,6 +1880,8 @@ class handler(BaseHTTPRequestHandler):
                 "storage": "local_test" if LOCAL_TEST_DB_PATH else ("supabase" if _has_supabase() else "github_fallback"),
                 "db": _sanitize_db_for_viewer(db_obj, actor_id, is_adm),
             }
+            if action in ("update_profile", "block_user", "unblock_user"):
+                payload["gonggang_mates"] = _compute_gonggang_mates(db_obj, actor_id)
             if isinstance(extra, dict):
                 payload.update(extra)
             self._send_json(200 if ok else 500, payload)
@@ -2033,6 +2178,7 @@ class handler(BaseHTTPRequestHandler):
                 "storage": "local_test" if LOCAL_TEST_DB_PATH else ("supabase" if _has_supabase() else "github_fallback"),
                 "role": "admin" if is_adm else "user",
                 "db": _sanitize_db_for_viewer(db_obj, actor_id, is_adm),
+                "gonggang_mates": _compute_gonggang_mates(db_obj, actor_id),
             })
             return
 
