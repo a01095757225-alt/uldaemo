@@ -6494,3 +6494,18 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .ups-edit-btn { display: block; width: 100%; margin-top: 10px; height: 42px; border-radius: var(--radius-btn); border: none; background: #F2F4F3; color: #4E5968; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .ups-edit-btn:not(:disabled):hover { filter: none !important; background: #E8ECEA; }
 @media (min-width: 1280px) { .pf-dash .pf-hero { height: auto; } }
+
+/* 프로필: 접고 펼치기 */
+.ups-fold { margin-top: 14px; border-top: 1px solid #F2F4F3; }
+.ups-fold-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  padding: 12px 2px; background: none; border: none; cursor: pointer; text-align: left;
+  font-size: var(--fs-sm); font-weight: 800; color: var(--text-secondary);
+}
+.ups-fold-head:not(:disabled):hover { filter: none !important; color: #287D62; }
+.ups-fold-head:not(:disabled):active { transform: none !important; opacity: 0.7; }
+.ups-fold-arrow { font-style: normal; font-size: 13px; color: #8B95A1; transition: transform .18s ease; }
+.ups-fold.is-open .ups-fold-arrow { transform: rotate(180deg); }
+.ups-fold-body { padding-bottom: 4px; }
+.ups-fold-body[hidden] { display: none; }
+.ups-fold-body .ups-safe { margin-top: 0; }
