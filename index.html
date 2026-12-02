@@ -6264,6 +6264,14 @@
 
     function setCreateTitle(t, cat, loc) {
       const el = document.getElementById("c_title");
+      const targetTitle = String(t || "").trim();
+      const isAlreadySelected = Boolean(el && targetTitle && el.value.trim() === targetTitle);
+      if (isAlreadySelected) {
+        el.value = "";
+        syncCreateTitleChipHighlight();
+        updateCreatePreview();
+        return;
+      }
       if (el) el.value = t;
       if (cat) setCreateCat(cat);
       if (loc) {
