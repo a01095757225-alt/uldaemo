@@ -4987,9 +4987,18 @@
 
     /* isPostExpired defined globally above */
 
+    // 번개 참여 인원(방장 포함). 참가자 화면에는 사생활 보호를 위해 본인 신청만 내려오므로
+    // 서버가 계산한 accepted_count를 기준으로 쓰고, 로컬 신청 목록(방장 화면·즉시 반영분)과 큰 값을 택한다.
+    function getPostAcceptedCount(post) {
+      if (!post) return 1;
+      const localCnt = (DB.applications || []).filter(a => Number(a.post_id) === Number(post.id) && a.status === "승인됨").length + 1;
+      const serverCnt = Number(post.accepted_count);
+      return Number.isFinite(serverCnt) && serverCnt > 0 ? Math.max(serverCnt, localCnt) : localCnt;
+    }
+
     function getPostTimeChip(post) {
       if (!post) return "";
-      const acceptedCnt = (DB.applications || []).filter(a => a.post_id === post.id && a.status === "승인됨").length + 1;
+      const acceptedCnt = getPostAcceptedCount(post);
       const isFull = acceptedCnt >= (post.max_participants || 2);
       if (isFull) {
         return `<span style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); background:#F2F4F3; padding:2px 7px; border-radius:6px; flex-shrink:0;">마감</span>`;
@@ -5027,7 +5036,7 @@
     function renderMeetupCard(post) {
       const author = DB.users[post.author_id] || { nickname: "학우", avatar: "🐶", department: "울산대", mbti: "ENFP", manner_temp: 36.5 };
       const apps = DB.applications.filter(a => a.post_id === post.id);
-      const acceptedCnt = apps.filter(a => a.status === "승인됨").length + 1;
+      const acceptedCnt = getPostAcceptedCount(post);
       const maxP = Math.max(2, Number(post.max_participants || 2));
       const isOfficial = Boolean(post.is_official);
       const isAuthor = String(post.author_id) === String(state.user_id);
@@ -5111,7 +5120,7 @@
 
     function isBoostActive(post) {
       if (!post || !post.is_boosted || post.status !== "모집중") return false;
-      const cnt = (DB.applications || []).filter(a => a.post_id === post.id && a.status === "승인됨").length + 1;
+      const cnt = getPostAcceptedCount(post);
       if (cnt >= (post.max_participants || 2)) return false;
       const boostedTs = Number(post.boosted_at) || Number(post.id) || 0;
       // 부스트 유효 시간: 사용 시점으로부터 3시간
@@ -5338,7 +5347,7 @@
         );
       }
 
-      const getAcceptedCnt = (p) => (DB.applications || []).filter(a => a.post_id === p.id && a.status === "승인됨").length + 1;
+      const getAcceptedCnt = (p) => getPostAcceptedCount(p);
       const isPostFull = (p) => getAcceptedCnt(p) >= (p.max_participants || 2);
 
       // 1) 추천·공강순 종합 점수 계산 (내 공강 일치 + 마감 임박 + 시작 임박 + 방장 매너온도 + 초과 부스트 가산점)
@@ -7412,7 +7421,7 @@
       const author = DB.users[post.author_id] || { avatar: "🐶", manner_temp: 36.5 };
       const apps = (DB.applications || []).filter(a => Number(a.post_id) === Number(post.id));
       const approved = apps.filter(a => a.status === "승인됨");
-      const acceptedCnt = approved.length + 1;
+      const acceptedCnt = getPostAcceptedCount(post);
       const maxP = Math.max(2, Number(post.max_participants || 2));
       const remain = Math.max(0, maxP - acceptedCnt);
       const isAuthor = String(post.author_id) === String(state.user_id);
@@ -7600,7 +7609,7 @@
       const authorSt = getUserStatsAndBadges(post.author_id);
       const authorBadgesHtml = renderVerifiedBadgePills(post.author_id, 4);
       const apps = DB.applications.filter(a => a.post_id === post.id);
-      const acceptedCnt = apps.filter(a => a.status === "승인됨").length + 1;
+      const acceptedCnt = getPostAcceptedCount(post);
       const maxP = Math.max(2, Number(post.max_participants) || 2);
       const isAuthor = String(post.author_id) === String(state.user_id);
       const mapUrl = `https://map.kakao.com/link/search/${encodeURIComponent("울산대학교 " + post.location)}`;
@@ -9443,7 +9452,7 @@
         return nearPosts.map(({ post, walkMin }) => {
           const cBadge = getCatKoreanBadge(post.category, post.title);
           const apps = (DB.applications || []).filter(a => Number(a.post_id) === Number(post.id) && a.status === "승인됨");
-          const acceptedCnt = apps.length + 1;
+          const acceptedCnt = getPostAcceptedCount(post);
           const maxP = Math.max(2, Number(post.max_participants) || 2);
           const isMyPost = String(post.author_id) === String(state.user_id);
           const myApp = (DB.applications || []).find(a => Number(a.post_id) === Number(post.id) && String(a.applicant_id) === String(state.user_id));
