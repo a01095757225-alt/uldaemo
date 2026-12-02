@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202ups1" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202ups2" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -5766,7 +5766,7 @@
                   <div onclick="openDetailModal(${post.id})" style="display:flex; align-items:center; gap:10px; min-width:0; flex:1; cursor:pointer;">
                     <button type="button" class="u-av-btn" aria-label="신청 학우 프로필 보기" onclick="openUserProfileSheet('${escHtml(a.applicant_id)}', ${post.id}, event)" style="width:38px; height:38px; border-radius:var(--radius-chip); background:#F7F9F8; font-size:var(--fs-xl); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:none; padding:0;">${escHtml(apAvatar)}</button>
                     <div style="min-width:0; flex:1;">
-                      <div style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(apUser.nickname || '학우')} · ${apTemp}°C</div>
+                      <div style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(getTierByTemp(apTemp).name)} · ${apTemp}°C</div>
                       <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.title)}</div>
                     </div>
                   </div>
@@ -9886,7 +9886,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 0; border-top:1px solid #EEF0EF;">
                 <div style="min-width:0; flex:1;">
                   <div style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span>${u.avatar.split(" ")[0]} ${escHtml(u.nickname)}</span>
+                    <span>${u.avatar.split(" ")[0]} ${escHtml(apTier.name)}</span>
                     <span class="temp-chip" data-tier="${apTier.tier}">${apTier.tier === 5 ? '👑 ' : ''}${apTier.displayTemp}°C${apTier.roleLabel ? ` · ${escHtml(apTier.roleLabel)}` : ''}</span>
                   </div>
                   <div style="font-size:var(--fs-xs); color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px;">${p ? escHtml(p.title) : ""}</div>
