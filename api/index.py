@@ -1728,7 +1728,7 @@ class handler(BaseHTTPRequestHandler):
 
         def _finish_mutation(db_obj: dict, actor_id: str, is_adm: bool, extra=None, deleted_post_ids=None, sync_users=None, sync_posts=None):
             if sync_users is None:
-                sync_users = action not in ("apply", "cancel_application", "accept", "reject", "send_message", "react_message", "mark_read", "edit_message", "delete_message", "mark_notifs_read", "mark_notifications_read", "plaza_create_poll", "plaza_create_talk", "plaza_like_talk", "plaza_reply", "plaza_delete_reply", "plaza_like_reply")
+                sync_users = action not in ("apply", "cancel_application", "accept", "reject", "send_message", "react_message", "mark_read", "edit_message", "delete_message", "mark_notifs_read", "mark_notifications_read", "clear_notifications", "plaza_create_poll", "plaza_create_talk", "plaza_like_talk", "plaza_reply", "plaza_delete_reply", "plaza_like_reply")
             if sync_posts is None:
                 sync_posts = action in ("create_post", "cancel_post", "close_post", "boost_post", "leave_chat", "delete_account")
             ok = save_cloud_db(db_obj, deleted_post_ids, sync_users=sync_users, sync_posts=sync_posts)
@@ -2997,6 +2997,18 @@ class handler(BaseHTTPRequestHandler):
             for n in (db_obj.get("notifications") or []):
                 if isinstance(n, dict) and str(n.get("user_id")) == actor_id:
                     n["is_read"] = 1
+            _finish_mutation(db_obj, actor_id, is_adm)
+            return
+
+        if action == "clear_notifications":
+            # 알림 비우기: 서버에 저장된 내 알림을 실제로 삭제한다 (화면에서만 지우면 다음 동기화 때 되살아남)
+            db_obj, actor_id, is_adm = _require_auth()
+            if not db_obj:
+                return
+            db_obj["notifications"] = [
+                n for n in (db_obj.get("notifications") or [])
+                if isinstance(n, dict) and str(n.get("user_id")) != actor_id
+            ]
             _finish_mutation(db_obj, actor_id, is_adm)
             return
 

@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202ups8" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202ups9" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -720,7 +720,8 @@
         changed = true;
       }
       if (Array.isArray(cloudDb.notifications)) {
-        DB.notifications = mergeList(DB.notifications, cloudDb.notifications).sort((a, b) => (b.id || 0) - (a.id || 0));
+        // 알림은 서버가 기준: 합치지 않고 서버 목록으로 교체해야 다른 기기에서 지운 알림이 되살아나지 않는다.
+        DB.notifications = cloudDb.notifications.slice().sort((a, b) => (b.id || 0) - (a.id || 0));
         changed = true;
       }
       if (Array.isArray(cloudDb.reviews)) {
@@ -4867,7 +4868,15 @@
         confirmText: "지우기",
         cancelText: "돌아가기",
         isDanger: true,
-        onConfirm: () => {
+        onConfirm: async () => {
+          // 서버에서 먼저 지운다. 화면에서만 지우면 다음 동기화 때 서버 알림이 다시 내려와 되살아난다.
+          if (getSessionToken()) {
+            const res = await callApiAction("clear_notifications", {});
+            if (!res || !res.ok) {
+              showToast((res && res.message) || "알림을 지우지 못했어요. 잠시 후 다시 시도해 주세요.");
+              return;
+            }
+          }
           DB.notifications = (DB.notifications || []).filter(n => String(n.user_id) !== String(state.user_id));
           saveDB();
           showToast("알림을 모두 지웠어요.");
