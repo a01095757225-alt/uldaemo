@@ -4284,10 +4284,10 @@
                   `}
                 </div>
 
-                <div class="row-2" style="gap:10px;">
+                <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px;">
                   <div class="auth-v3-field">
                     <label class="auth-v3-label" for="signup_avatar">아바타</label>
-                    <div class="auth-v3-input-box">
+                    <div class="auth-v3-input-box" style="padding:0 10px;">
                       <select id="signup_avatar" onchange="state.signup_avatar=this.value;">
                         ${AVATARS.map(a => `<option value="${a}" ${state.signup_avatar === a ? 'selected' : ''}>${a}</option>`).join("")}
                       </select>
@@ -4295,31 +4295,29 @@
                   </div>
                   <div class="auth-v3-field">
                     <label class="auth-v3-label" for="signup_gender">성별</label>
-                    <div class="auth-v3-input-box">
+                    <div class="auth-v3-input-box" style="padding:0 10px;">
                       <select id="signup_gender" onchange="state.signup_gender=this.value;">
                         <option value="남성" ${(state.signup_gender || '남성') === '남성' ? 'selected' : ''}>남성</option>
                         <option value="여성" ${state.signup_gender === '여성' ? 'selected' : ''}>여성</option>
                       </select>
                     </div>
                   </div>
-                </div>
-
-                <div class="row-2" style="gap:10px;">
-                  <div class="auth-v3-field">
-                    <label class="auth-v3-label" for="signup_dept">단과대 · 학부/학과</label>
-                    <div class="auth-v3-input-box">
-                      <select id="signup_dept" onchange="state.signup_dept=this.value;">
-                        ${renderUlsanDeptOptionsHtml(state.signup_dept || "", true)}
-                      </select>
-                    </div>
-                  </div>
                   <div class="auth-v3-field">
                     <label class="auth-v3-label" for="signup_mbti">MBTI</label>
-                    <div class="auth-v3-input-box">
+                    <div class="auth-v3-input-box" style="padding:0 10px;">
                       <select id="signup_mbti" onchange="state.signup_mbti=this.value;">
                         ${MBTIS.map(m => `<option value="${m}" ${state.signup_mbti === m ? 'selected' : ''}>${m}</option>`).join("")}
                       </select>
                     </div>
+                  </div>
+                </div>
+
+                <div class="auth-v3-field">
+                  <label class="auth-v3-label" for="signup_dept">단과대 · 학부/학과</label>
+                  <div class="auth-v3-input-box">
+                    <select id="signup_dept" onchange="state.signup_dept=this.value;">
+                      ${renderUlsanDeptOptionsHtml(state.signup_dept || "", true)}
+                    </select>
                   </div>
                 </div>
 
@@ -4407,14 +4405,11 @@
               </div>
             </div>
 
-            <div style="text-align:center; margin-top:8px; font-size:12px; color:#6B7684; display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap;">
-              <a href="/policy?tab=privacy" style="color:#191F28; font-size:12px; font-weight:800; text-decoration:underline; text-underline-offset:3px;">개인정보처리방침</a>
-              <span>·</span>
-              <a href="/policy?tab=terms" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none;">서비스 이용약관</a>
-              <span>·</span>
-              <a href="/policy?tab=cookies" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none;">쿠키정책</a>
-              <span>·</span>
-              <a href="/policy?tab=location" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none;">위치기반 서비스 이용약관</a>
+            <div style="text-align:center; margin-top:8px; font-size:12px; color:#6B7684; display:flex; justify-content:center; align-items:center; gap:6px 14px; flex-wrap:wrap;">
+              <a href="/policy?tab=privacy" style="color:#191F28; font-size:12px; font-weight:800; text-decoration:underline; text-underline-offset:3px; white-space:nowrap;">개인정보처리방침</a>
+              <a href="/policy?tab=terms" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap;">서비스 이용약관</a>
+              <a href="/policy?tab=cookies" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap;">쿠키정책</a>
+              <a href="/policy?tab=location" style="color:#6B7684; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap;">위치기반 서비스 이용약관</a>
             </div>
           </div>
         `;
@@ -8051,7 +8046,7 @@
             <input id="plaza_poll_q" class="input" maxlength="80" value="${escHtml(state.poll_draft_q || '')}" oninput="state.poll_draft_q=this.value;" placeholder="예: 1교시 매일 듣기 vs 공강 4시간 버티기" style="margin-bottom:12px;" />
 
             <div style="font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); margin-bottom:6px;">선택지 A · B</div>
-            <div class="row-2" style="gap:8px; margin-bottom:12px;">
+            <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;">
               <input id="plaza_poll_a" class="input" maxlength="36" value="${escHtml(state.poll_draft_a || '')}" oninput="state.poll_draft_a=this.value;" placeholder="선택지 A" style="margin-bottom:0;" />
               <input id="plaza_poll_b" class="input" maxlength="36" value="${escHtml(state.poll_draft_b || '')}" oninput="state.poll_draft_b=this.value;" placeholder="선택지 B" style="margin-bottom:0;" />
             </div>
@@ -9176,21 +9171,21 @@
 
       return `
         <div class="tk-plaza-wrap">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
             <h1 class="tk-page-title" style="margin:0;">광장</h1>
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               ${st.checkedInToday ? `
-                <span class="plaza-header-checkin" style="height:40px; padding:0 14px; border-radius:14px; background:#EEF8F3; color:#1F6A52; font-size:var(--fs-sm); font-weight:700; display:inline-flex; align-items:center; gap:5px;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>
+                <span class="plaza-header-checkin" style="height:36px; padding:0 11px; border-radius:12px; background:#EEF8F3; color:#1F6A52; font-size:12.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>
                   <span>${(!_initialCloudSynced && getSessionToken()) ? '동기화 중...' : `출석 완료 · ${st.streakDays}일`}</span>
                 </span>
               ` : `
-                <button type="button" class="plaza-header-checkin" onclick="handleDailyCheckin()" style="height:40px; padding:0 16px; border-radius:14px; border:none; background:#287D62; color:#FFFFFF; font-size:var(--fs-sm); font-weight:700; display:inline-flex; align-items:center; gap:5px; cursor:pointer; box-shadow:0 3px 10px rgba(40,125,98,0.22);">
+                <button type="button" class="plaza-header-checkin" onclick="handleDailyCheckin()" style="height:36px; padding:0 12px; border-radius:12px; border:none; background:#287D62; color:#FFFFFF; font-size:12.5px; font-weight:700; display:inline-flex; align-items:center; gap:4px; cursor:pointer; white-space:nowrap; box-shadow:0 3px 10px rgba(40,125,98,0.22);">
                   <span>출석하기 +3점</span>
                 </button>
               `}
               ${state.plaza_view === 'balance' ? `
-                <button type="button" onclick="openCreatePollModal()" aria-label="새 밸런스 투표 만들기" style="height:40px; padding:0 14px; border-radius:14px; border:none; background:#EEF8F3; color:#1F6A52; font-size:var(--fs-sm); font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:4px; cursor:pointer;">
+                <button type="button" onclick="openCreatePollModal()" aria-label="새 밸런스 투표 만들기" style="height:36px; padding:0 11px; border-radius:12px; border:none; background:#EEF8F3; color:#1F6A52; font-size:12.5px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; white-space:nowrap;">
                   <span>+ 투표 만들기</span>
                 </button>
               ` : ""}
@@ -10252,15 +10247,15 @@
               </div>
             ` : ""}
 
-            <div style="display:flex; align-items:center; gap:6px;">
-              <button type="button" onclick="state['chat_quick_open_${post.id}']=!state['chat_quick_open_${post.id}']; render();" title="빠른 답장 열기/접기" aria-label="빠른 답장" style="height:40px; padding:0 10px; border-radius:var(--radius-card); border:1px solid ${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#E5E8EB'}; background:${state[`chat_quick_open_${post.id}`] ? '#EEF8F3' : '#FFFFFF'}; color:${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#4E5968'}; font-size:var(--fs-xs); font-weight:700; display:inline-flex; align-items:center; gap:3px; cursor:pointer; flex-shrink:0;">
+            <div style="display:flex; align-items:center; gap:5px; width:100%; max-width:100%; box-sizing:border-box;">
+              <button type="button" onclick="state['chat_quick_open_${post.id}']=!state['chat_quick_open_${post.id}']; render();" title="빠른 답장 열기/접기" aria-label="빠른 답장" style="height:38px; padding:0 9px; border-radius:var(--radius-card); border:1px solid ${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#E5E8EB'}; background:${state[`chat_quick_open_${post.id}`] ? '#EEF8F3' : '#FFFFFF'}; color:${state[`chat_quick_open_${post.id}`] ? '#287D62' : '#4E5968'}; font-size:var(--fs-xs); font-weight:700; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;">
                 <span>⚡</span>
               </button>
-              <button type="button" onclick="toggleAiDrawer(${post.id})" title="AI 대화 소재 추천 열기/접기" style="height:40px; padding:0 11px; border-radius:var(--radius-card); border:1.5px solid #C5E6D6; background:#EEF8F3; color:#287D62; font-size:var(--fs-xs); font-weight:800; display:inline-flex; align-items:center; gap:4px; cursor:pointer; flex-shrink:0;">
+              <button type="button" onclick="toggleAiDrawer(${post.id})" title="AI 대화 소재 추천 열기/접기" style="height:38px; padding:0 9px; border-radius:var(--radius-card); border:1.5px solid #C5E6D6; background:#EEF8F3; color:#287D62; font-size:var(--fs-xs); font-weight:800; display:inline-flex; align-items:center; gap:3px; cursor:pointer; flex-shrink:0; white-space:nowrap;">
                 <span>✨</span><span>AI</span>
               </button>
-              <div style="flex:1; display:flex; align-items:center; gap:8px; background:#F7F9F8; border-radius:var(--radius-card); padding:4px 6px 4px 14px; min-height:46px;">
-                <textarea id="chat_in_${post.id}" class="tk-chat-input" style="background:transparent; padding:8px 4px; border-radius:0;" rows="1" autocomplete="off" placeholder="메시지를 입력하세요" onkeydown="handleChatInputKeydown(event, ${post.id})" oninput="autoResizeChatInput(this, ${post.id})"></textarea>
+              <div style="flex:1 1 0%; min-width:0; width:0; display:flex; align-items:center; gap:6px; background:#F7F9F8; border-radius:var(--radius-card); padding:4px 6px 4px 10px; min-height:44px; box-sizing:border-box;">
+                <textarea id="chat_in_${post.id}" class="tk-chat-input" style="flex:1 1 0%; min-width:0; background:transparent; padding:8px 2px; border-radius:0;" rows="1" autocomplete="off" placeholder="메시지를 입력하세요" onkeydown="handleChatInputKeydown(event, ${post.id})" oninput="autoResizeChatInput(this, ${post.id})"></textarea>
                 <button type="button" onclick="sendChatMessage(${post.id})" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault()" style="width:36px; height:36px; border-radius:var(--radius-card); border:none; background:#287D62; color:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 </button>
