@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202ups9" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202srt1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -3693,11 +3693,22 @@
                     <img src="/icon-192.png" alt="울대모" width="28" height="28" style="width:28px; height:28px; border-radius:8px; flex-shrink:0; display:block; object-fit:cover;" />
                     <span style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.03em;">울대모</span>
                   </div>
+                  <div style="display:inline-flex; align-items:center;">
+                  <button type="button" class="press-flat" style="width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; background:none; border:none; cursor:pointer;" onclick="openMobileSearch()" aria-label="번개 찾기">
+                    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#191F28" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                  </button>
                   <button type="button" class="press-flat" style="position:relative; width:44px; height:44px; display:inline-flex; align-items:center; justify-content:center; background:none; border:none; cursor:pointer;" onclick="toggleNotificationsModal()" aria-label="알림">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#191F28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>
                     ${badgeCnt > 0 ? `<span style="position:absolute; top:9px; right:9px; width:8px; height:8px; border-radius:50%; background:#D93025; border:1.5px solid #FFFFFF;"></span>` : ''}
                   </button>
+                  </div>
                 </div>
+                ${state.mobile_search_open ? `
+                  <div class="m-search-bar">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8B95A1" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    <input id="m-search-input" type="search" enterkeyhint="search" placeholder="제목·장소·카테고리로 번개 찾기" value="${escHtml(state.search_q)}" oninput="handleHomeSearchInput(this.value)" onkeydown="if(event.key==='Escape'){closeMobileSearch();} if(event.key==='Enter'){this.blur(); scrollToHomeFeedList();}" />
+                    <button type="button" class="m-search-cancel" onclick="closeMobileSearch()">취소</button>
+                  </div>` : ''}
               ` : ''}
 
               <div id="main-body-content" class="${routeChanged ? 'view-transition-in' : ''}">${bodyHtml}</div>
@@ -4976,7 +4987,7 @@
         if (diffMin < 0) {
           return `<span style="display:inline-flex; align-items:center; gap:5px; font-size:var(--fs-xs); font-weight:700; color:var(--text-secondary); background:#F2F4F3; padding:3px 9px; border-radius:var(--radius-chip); flex-shrink:0;">진행중</span>`;
         } else if (diffMin <= 60) {
-          return `<span style="display:inline-flex; align-items:center; gap:5px; font-size:var(--fs-xs); font-weight:800; color:#1E6B52; background:#EEF8F3; padding:3px 9px; border-radius:var(--radius-chip); flex-shrink:0;"><span class="live-countdown-dot"></span><span>${diffMin <= 1 ? '곧 시작' : `${diffMin}분 뒤 시작`}</span></span>`;
+          return `<span class="deadline-chip"><span class="live-countdown-dot"></span><span>${diffMin <= 1 ? '곧 마감' : `${diffMin}분 뒤 마감`}</span></span>`;
         } else if (diffMin <= 240) {
           return `<span style="display:inline-flex; align-items:center; gap:5px; font-size:var(--fs-xs); font-weight:700; color:#287D62; background:#EEF8F3; padding:3px 9px; border-radius:var(--radius-chip); flex-shrink:0;">오늘 ${timeStr}</span>`;
         }
@@ -5118,7 +5129,7 @@
     function setHomeTimeFilter(val) {
       state.home_time_filter = val;
       state.home_visible_cnt = 8;
-      render();
+      refreshHomeFeedWrapOrRender();
     }
 
     const HOME_SORT_OPTS = [
@@ -5148,6 +5159,14 @@
       }
     ];
 
+    const HOME_TIME_OPTS = ["전체", "지금·점심", "오늘 저녁", "내일 이후"];
+
+    function toggleHomeFreeOnly() {
+      state.home_free_only = !state.home_free_only;
+      state.home_visible_cnt = 8;
+      refreshHomeFeedWrapOrRender();
+    }
+
     function getActiveHomeSortObj() {
       const curSort = state.sort_opt || "추천·공강순";
       return HOME_SORT_OPTS.find(o => curSort.includes(o.key.replace('순', ''))) || HOME_SORT_OPTS[0];
@@ -5162,6 +5181,20 @@
             <div class="sort-v3-grabber"></div>
             <div class="sort-v3-sheet-title">어떤 번개부터 볼까요?</div>
           </div>
+          <div class="sort-v3-sec">언제</div>
+          <div class="sort-v3-time">
+            ${HOME_TIME_OPTS.map(t => `<button type="button" class="sort-v3-time-chip ${(state.home_time_filter || "전체") === t ? "on" : ""}" onclick="setHomeTimeFilter('${t}')">${escHtml(t)}</button>`).join("")}
+          </div>
+          ${(() => {
+            const hasTT = typeof hasUserTimetable === "function" && hasUserTimetable(state.user_id);
+            const on = !!state.home_free_only && hasTT;
+            return `
+              <button type="button" class="sort-v3-free ${on ? "on" : ""}" role="switch" aria-checked="${on}" onclick="${hasTT ? "toggleHomeFreeOnly()" : "toggleHomeSortMenu(false); openTimetableModal();"}">
+                <span class="sort-v3-free-txt"><b>⚡ 내 공강만 보기</b><em>${hasTT ? "내 시간표의 공강 시간에 열리는 번개만" : "시간표를 등록하면 쓸 수 있어요 ›"}</em></span>
+                ${hasTT ? `<span class="map-v3-switch-track ${on ? "on" : ""}"><span class="map-v3-switch-knob"></span></span>` : ""}
+              </button>`;
+          })()}
+          <div class="sort-v3-sec">정렬</div>
           <div class="sort-v3-list">
             ${HOME_SORT_OPTS.map(o => {
               const isSelected = (o.key === activeSortObj.key);
@@ -5370,25 +5403,20 @@
       const list = getFilteredHomePosts();
       const curTimeFilter = state.home_time_filter || "전체";
       const curSort = state.sort_opt || "추천·공강순";
-      const timeChips = [
-        { key: "전체", label: "전체" },
-        { key: "지금·점심", label: "지금·점심" },
-        { key: "오늘 저녁", label: "오늘 저녁" },
-        { key: "내일 이후", label: "내일 이후" }
-      ];
       const sortOpts = HOME_SORT_OPTS;
       const activeSortObj = getActiveHomeSortObj();
       const isSortOpen = Boolean(state.sort_menu_open);
 
       const filterHeaderHtml = `
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin: 4px 0 10px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin: 4px 0 12px;">
           <div style="display:flex; align-items:baseline; gap:8px;">
             <span style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary);">모집 중인 번개</span>
             <span style="font-size:var(--fs-sm); color:var(--text-secondary); font-weight:600;">${list.length}개</span>
           </div>
           <div class="sort-v3-wrap">
             <button type="button" class="sort-v3-trigger ${isSortOpen ? 'open' : ''}" aria-haspopup="listbox" aria-expanded="${isSortOpen}" onclick="toggleHomeSortMenu()">
-              <span>${escHtml(activeSortObj.label)}</span>
+              <span class="sort-v3-trigger-ic" aria-hidden="true">⏰</span>
+              <span><b class="sort-v3-trigger-time">${escHtml(curTimeFilter === "전체" ? "전체" : curTimeFilter)}</b> · ${escHtml(activeSortObj.label)}${state.home_free_only && typeof hasUserTimetable === "function" && hasUserTimetable(state.user_id) ? " · 공강" : ""}</span>
               <span class="sort-v3-chevron">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
               </span>
@@ -5396,22 +5424,12 @@
             ${isSortOpen && isPC() ? renderHomeSortPanelInnerHtml() : ""}
           </div>
         </div>
-        <div style="display:flex; align-items:center; gap:6px; overflow-x:auto; padding-bottom:4px; margin-bottom:12px;">
-          ${timeChips.map(tc => {
-            const active = (curTimeFilter === tc.key);
-            return `
-              <button type="button" onclick="setHomeTimeFilter('${tc.key}')" style="height:36px; padding:0 14px; border-radius:var(--radius-card); border:${active ? '1.5px solid #287D62' : '1px solid #E5E8EB'}; background:${active ? '#EEF8F3' : '#FFFFFF'}; color:${active ? '#287D62' : '#6B7684'}; font-size:var(--fs-sm); font-weight:${active ? '800' : '600'}; cursor:pointer; flex-shrink:0;">
-                ${escHtml(tc.label)}
-              </button>
-            `;
-          }).join("")}
-        </div>
       `;
 
       if (list.length === 0) {
         const qStr = String(state.search_q || "").trim();
         const catStr = (state.home_cat && state.home_cat !== "전체") ? state.home_cat : "";
-        const hasAnyFilter = Boolean(qStr || catStr || curTimeFilter !== "전체");
+        const hasAnyFilter = Boolean(qStr || catStr || curTimeFilter !== "전체" || state.home_free_only);
         let emptyTitle = COPY.homeEmptyTitle;
         let emptySub = COPY.homeEmptySub;
         if (qStr && catStr) {
@@ -5460,11 +5478,25 @@
       `;
     }
 
+    function openMobileSearch() {
+      state.mobile_search_open = true;
+      render();
+      setTimeout(() => { const el = document.getElementById("m-search-input"); if (el) el.focus(); }, 30);
+    }
+
+    function closeMobileSearch() {
+      state.mobile_search_open = false;
+      state.search_q = "";
+      state.home_visible_cnt = 8;
+      render();
+    }
+
     let _searchDebounceTimer = null;
     function resetHomeFilters() {
       state.search_q = "";
       state.home_cat = "전체";
       state.home_time_filter = "전체";
+      state.home_free_only = false;
       state.home_visible_cnt = 8;
       render();
     }
@@ -6024,22 +6056,6 @@
 
         ${renderHomePendingRequestsHtml()}
 
-        ${(() => {
-          const hasTT = typeof hasUserTimetable === "function" && hasUserTimetable(state.user_id);
-          if (!hasTT) return "";
-          const mateCnt = (typeof getGonggangMates === "function") ? getGonggangMates().length : 0;
-          return `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 12px;">
-              <button type="button" onclick="state.home_free_only=!state.home_free_only; render();" style="min-height:44px; border:1px solid ${state.home_free_only ? '#287D62' : '#C5E6D6'}; background:${state.home_free_only ? '#287D62' : '#EEF8F3'}; color:${state.home_free_only ? '#FFFFFF' : '#287D62'}; border-radius:var(--radius-chip); padding:0 14px; font-size:var(--fs-sm); font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
-                <span>⚡ 내 공강만 보기</span>
-                ${state.home_free_only ? '<span>✓</span>' : ''}
-              </button>
-              <button type="button" onclick="openTimetableModal('mates')" style="min-height:44px; border:none; background:none; padding:0 6px; font-size:var(--fs-sm); font-weight:700; color:#287D62; cursor:pointer;">
-                공강 메이트 ${mateCnt}명 ›
-              </button>
-            </div>
-          `;
-        })()}
 
         ${state.cloud_net_error ? `
           <div style="background:#FFFFFF; border:1.5px solid #FDE68A; border-radius:16px; padding:18px 16px; margin-bottom:14px; text-align:center;">
