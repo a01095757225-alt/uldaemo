@@ -380,7 +380,7 @@ function openTimetableModal(tab) {
     state._tt_names_draft = synced.timetable_names;
   }
   state._tt_sheet = null;
-  state.timetable_tab = tab || "mates";
+  state.timetable_tab = tab || "edit";
   state.active_modal = "timetable";
   render();
   window.scrollTo({ top: 0, behavior: "smooth" });
