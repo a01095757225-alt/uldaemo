@@ -2970,7 +2970,9 @@ body.fab-mini .fab-create span { display: none; }
   .home-blind-notice-text { font-size: var(--fs-sm) !important; }
 }
 /* 토스트: left:50% 때문에 폭이 화면 절반으로 줄던 문제 → 내용 폭 + 최대폭 제한, 모바일은 하단 탭 위로 */
+/* 알림은 안내용이라 터치·클릭을 가로채지 않는다 (채팅 전송 버튼 등 하단 컨트롤을 덮는 문제 방지) */
 .toast {
+  pointer-events: none;
   width: max-content;
   max-width: min(calc(100vw - 32px), 420px) !important;
   text-align: left;
