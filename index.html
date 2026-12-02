@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202srt1" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202srt3" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -6031,11 +6031,17 @@
             <div style="font-size:var(--fs-sm); font-weight:500; color:var(--text-secondary);">${escHtml(COPY.blindNotice)}</div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <div class="tk-search-box" style="width:220px; height:44px; border-radius:var(--radius-input); background:#FFFFFF; border:1px solid #E5E8EB;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4E5968" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-              <input id="home-search-input" type="text" placeholder="번개 검색" value="${escHtml(state.search_q)}" oninput="handleHomeSearchInput(this.value)" />
-              <span class="pc-kbd">/</span>
-            </div>
+            ${state.pc_search_open ? `
+              <div class="pc-search-open" style="display:flex; align-items:center; gap:6px;">
+                <div class="tk-search-box pc-search-box" style="width:260px; height:44px; border-radius:var(--radius-input); background:#FFFFFF; border:1.5px solid #287D62;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4E5968" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+                  <input id="home-search-input" type="search" placeholder="제목·장소·카테고리로 찾기" value="${escHtml(state.search_q)}" oninput="handleHomeSearchInput(this.value)" onkeydown="if(event.key==='Escape'){closePcSearch();}" />
+                </div>
+                <button type="button" onclick="closePcSearch()" aria-label="검색 닫기" style="width:44px; height:44px; border-radius:12px; border:1px solid #E5E8EB; background:#FFFFFF; color:#4E5968; font-size:16px; font-weight:700; cursor:pointer;">✕</button>
+              </div>` : `
+              <button type="button" onclick="openPcSearch()" title="번개 찾기 (/)" aria-label="번개 찾기" style="width:44px; height:44px; border-radius:12px; border:1px solid #E5E8EB; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#191F28" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+              </button>`}
             <button type="button" onclick="toggleNotificationsModal()" title="${homeUnreadNotifs > 0 ? `알림 · 새 알림 ${homeUnreadNotifs}개` : '알림'}" aria-label="알림" style="position:relative; width:44px; height:44px; border-radius:12px; border:1px solid #E5E8EB; background:#FFFFFF; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#191F28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>
               ${homeUnreadNotifs > 0 ? `<span style="position:absolute; top:9px; right:9px; width:8px; height:8px; border-radius:50%; background:#F04452; border:1.5px solid #FFFFFF;"></span>` : ''}
@@ -12472,7 +12478,28 @@
       return false;
     };
 
+    function openPcSearch() {
+      if (state.nav_tab !== "홈" || state.active_modal) {
+        state.active_modal = null;
+        state.nav_tab = "홈";
+      }
+      state.pc_search_open = true;
+      render();
+      setTimeout(() => {
+        const el = document.getElementById("home-search-input");
+        if (el) { el.focus(); el.select(); }
+      }, 40);
+    }
+
+    function closePcSearch() {
+      state.pc_search_open = false;
+      state.search_q = "";
+      state.home_visible_cnt = 8;
+      render();
+    }
+
     function focusHomeSearchBar() {
+      if (isPC()) return openPcSearch();
       if (state.nav_tab !== "홈" || state.active_modal) {
         state.active_modal = null;
         state.nav_tab = "홈";

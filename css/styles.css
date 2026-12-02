@@ -6567,3 +6567,8 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   .sort-v3-panel { max-height: 88vh; overflow-y: auto; }
 }
 .m-search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+
+/* PC 홈: 돋보기 → 검색창 펼침 */
+.pc-search-box input { flex: 1; min-width: 0; height: 100%; border: none !important; outline: none !important; box-shadow: none !important; background: transparent; font-size: var(--fs-sm); }
+.pc-search-box input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.pc-search-box { gap: 8px; padding: 0 12px; display: flex; align-items: center; }
