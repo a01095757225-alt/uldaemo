@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202srt3" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202srt4" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -5932,8 +5932,34 @@
       const mainDishes = mealList.filter(item => !item.startsWith("[") && item !== "쌀밥" && !item.includes("김치") && !item.includes("단무지"));
       const summary = mainDishes.slice(0, 1).map(x => x.replace(/\([^)]*\)/g, "").trim()).join(" · ") || "식단 정보 보기";
       const spotCnt = (typeof getFilteredFoodSpots === "function" ? getFilteredFoodSpots().length : MUGEO_FOOD_SPOTS.length) || MUGEO_FOOD_SPOTS.length;
+      // 시간표 카드: 오늘 남은 수업 중 가장 가까운 수업 (시간표가 없으면 등록 안내)
+      let ttLbl = "내 시간표", ttSum = "등록하기";
+      try {
+        if (typeof hasUserTimetable === "function" && hasUserTimetable(state.user_id)) {
+          const me = (DB.users || {})[state.user_id];
+          const day = ["일", "월", "화", "수", "목", "금", "토"][new Date().getDay()];
+          const now = new Date();
+          const nowMin = now.getHours() * 60 + now.getMinutes();
+          const todays = getUserTimetableBlocks(me).filter(b => b.day === day).sort((a, b) => a.start_min - b.start_min);
+          const next = todays.find(b => b.end_min > nowMin);
+          const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+          if (!["월", "화", "수", "목", "금"].includes(day)) { ttLbl = "오늘 시간표"; ttSum = "주말이에요"; }
+          else if (next) { ttLbl = next.start_min <= nowMin ? "지금 수업" : `다음 수업 ${hhmm(next.start_min)}`; ttSum = next.name || "수업"; }
+          else if (todays.length) { ttLbl = "오늘 시간표"; ttSum = "수업이 끝났어요"; }
+          else { ttLbl = "오늘 시간표"; ttSum = "수업이 없어요"; }
+        }
+      } catch (e) {}
       return `
         <div class="only-mobile-flex home-food-row">
+          <button type="button" class="home-food-card" onclick="openTimetableModal()" aria-label="내 시간표 보기">
+            <span class="home-food-ic is-tt">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3182F6" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9.5h18M8.5 4v-1.5M15.5 4v-1.5M9 13.5h2M13 13.5h2M9 17h2"/></svg>
+            </span>
+            <span class="home-food-txt">
+              <span class="home-food-lbl is-tt">${escHtml(ttLbl)}</span>
+              <span class="home-food-sum">${escHtml(ttSum)}</span>
+            </span>
+          </button>
           <button type="button" class="home-food-card" onclick="openCafeteriaModal()" aria-label="오늘 ${mealLabel} 학식 보기">
             <span class="home-food-ic is-meal">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07B2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>

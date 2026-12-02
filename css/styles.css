@@ -6572,3 +6572,10 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .pc-search-box input { flex: 1; min-width: 0; height: 100%; border: none !important; outline: none !important; box-shadow: none !important; background: transparent; font-size: var(--fs-sm); }
 .pc-search-box input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .pc-search-box { gap: 8px; padding: 0 12px; display: flex; align-items: center; }
+
+/* 홈 바로가기 3종(시간표·학식·맛집): 나란히 두고 옆으로 스크롤 */
+.home-food-row { overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin-left: -2px; padding: 2px; }
+.home-food-row::-webkit-scrollbar { display: none; }
+.home-food-card { flex: 0 0 auto !important; width: 172px; scroll-snap-align: start; }
+.home-food-ic.is-tt { background: #EAF2FE; }
+.home-food-lbl.is-tt { color: #1F5FC4; }
