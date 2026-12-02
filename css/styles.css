@@ -6481,3 +6481,16 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .ups-bar { height: 8px; border-radius: 999px; background: #F2F4F6; overflow: hidden; }
 .ups-bar i { display: block; height: 100%; border-radius: 999px; background: #287D62; }
 .ups-empty { font-size: var(--fs-sm); color: var(--text-secondary); background: #F7F9F8; border-radius: 12px; padding: 14px; line-height: 1.5; }
+
+/* 내가 다른 학우에게 보이는 모습: 수락 전/후 전환, 카드 */
+.ups-toggle { display: inline-flex; background: #F2F4F3; padding: 3px; border-radius: 999px; gap: 2px; }
+.ups-toggle button { border: none; min-height: 32px; padding: 0 14px; border-radius: 999px; background: transparent; color: #6B7684; font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
+.ups-toggle button.on { background: #287D62; color: #FFFFFF; }
+.ups-toggle button:not(:disabled):hover { filter: none !important; }
+.ups-panel > .ups-toggle { margin: 0 0 14px; }
+.ups-card { background: #FFFFFF; }
+.pf-public .ups-card { border: 1.5px solid #E5EAE7; border-radius: var(--radius-card); padding: 16px; }
+#prof_prev_card { border: 1.5px solid #E5EAE7; border-radius: var(--radius-card); padding: 16px; box-shadow: 0 4px 14px rgba(0,0,0,0.03); }
+.ups-edit-btn { display: block; width: 100%; margin-top: 10px; height: 42px; border-radius: var(--radius-btn); border: none; background: #F2F4F3; color: #4E5968; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.ups-edit-btn:not(:disabled):hover { filter: none !important; background: #E8ECEA; }
+@media (min-width: 1280px) { .pf-dash .pf-hero { height: auto; } }

@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202ups3" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202ups6" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -1640,32 +1640,67 @@
       }
     }, true);
 
-    function renderUserProfileSheetHtml() {
-      const v = state.user_profile_view;
-      if (!v) return "";
-      const u = (DB.users || {})[v.uid];
-      if (!u) return "";
-      const isMe = String(v.uid) === String(state.user_id);
-      const temp = resolveUserTempForTier(v.uid);
+    // 소속 문자열 '단과대 · 학과' 또는 레거시 단일 문자열 → [단과대, 학과명]
+    function splitCollegeDeptClient(dept) {
+      const str = String(dept || "").trim();
+      if (!str || str === "울산대") return ["", ""];
+      if (str.includes(" · ")) {
+        const [head, tail] = str.split(" · ", 2);
+        return [head.trim(), tail.trim()];
+      }
+      const broad = getBroadCollege(str);
+      return [broad === "울산대 재학생" ? "" : broad, str];
+    }
+
+    // 다른 학우에게 보이는 프로필 데이터. 타인 프로필 시트·내 정보 미리보기·프로필 수정 미리보기가 모두 이 함수를 쓴다.
+    // mode: 'blind'(수락 전) | 'open'(수락 후). 타인은 서버가 내려준 값만 쓰고, 본인은 공개 설정(단과대/학과)대로 계산한다.
+    function buildPublicProfileModel(uid, opts = {}) {
+      const id = String(uid);
+      const isMe = id === String(state.user_id);
+      const u = (DB.users || {})[id] || {};
+      const d = opts.draft || {};
+      const together = isMe || isAcceptedTogether(state.user_id, id);
+      const mode = isMe ? (opts.mode || "blind") : (together ? "open" : "blind");
+      const temp = resolveUserTempForTier(id);
       const tier = getTierByTemp(temp !== undefined ? temp : u.manner_temp);
-      const avatar = String(u.avatar || "🐶").split(" ")[0];
-      const post = v.postId ? (DB.posts || []).find(p => Number(p.id) === Number(v.postId)) : null;
-      const isHost = post && String(post.author_id) === String(v.uid);
-      const together = isMe || isAcceptedTogether(state.user_id, v.uid);
-      // 행동 기록은 서버가 집계한 공개 통계만 쓴다 (타인의 후기·신청 원본은 내려오지 않으므로 화면에서 직접 계산하지 않는다)
       const ps = u.public_stats || { meets: 0, reliability: null, praise_total: 0, praise: [] };
-      const title = isMe ? `${u.nickname || "나"} (나)` : `${tier.tier === 5 ? "👑 " : ""}${tier.name}`;
-      // 블라인드(수락 전)는 단과대까지만. 수락 후에는 서버가 상대의 공개 설정(단과대/학과)대로만 내려준다.
-      const affil = [u.college, u.department].filter(Boolean).join(" · ");
-      const subParts = [];
-      if (isHost) subParts.push("방장");
-      if (affil) subParts.push(affil);
-      else if (!isHost) subParts.push(together ? "함께 번개한 학우" : "블라인드 프로필");
-      const bio = String(u.bio || "").trim();
-      const badges = (Array.isArray(u.verified_badges) ? u.verified_badges : []).filter(b => b !== "학교 인증");
-      const badgeChips = badges.map(b => `<span class="ups-badge ${b === "노쇼 ZERO" ? "is-zero" : ""}">${b === "노쇼 ZERO" ? "✅ " : ""}${escHtml(b)}</span>`).join("");
+      const nickname = String((d.nickname !== undefined ? d.nickname : u.nickname) || "").trim() || "학우";
+      const avatar = String((d.avatar !== undefined ? d.avatar : u.avatar) || "🐶").split(" ")[0];
+      const mbti = String((d.mbti !== undefined ? d.mbti : u.mbti) || "");
+      const bio = String((d.bio !== undefined ? d.bio : u.bio) || "").trim();
+      let college = "", dept = "";
+      if (isMe) {
+        const [c, dn] = splitCollegeDeptClient(d.department !== undefined ? d.department : u.department);
+        const vis = getProfileVisibility(u);
+        if (mode === "blind") college = c;
+        else { college = vis.college ? c : ""; dept = vis.department ? dn : ""; }
+      } else {
+        college = u.college || "";
+        dept = u.department || "";
+      }
+      const open = mode === "open";
+      return {
+        uid: id, isMe, mode, tier, temp, ps, avatar,
+        title: open ? nickname : tier.name,
+        affil: [college, dept].filter(Boolean).join(" · "),
+        mbti: open && /^[EI][NS][FT][PJ]$/.test(mbti) ? mbti : "",
+        bio: open ? bio : "",
+        badges: (Array.isArray(u.verified_badges) ? u.verified_badges : []).filter(b => b !== "학교 인증")
+      };
+    }
+
+    function renderPublicProfileHtml(m, o = {}) {
+      const ps = m.ps;
       const isNew = ps.reliability === null || ps.reliability === undefined;
       const stat = (num, label, cls = "") => `<div class="ups-stat ${cls}"><b>${num}</b><span>${label}</span></div>`;
+      const subParts = [];
+      if (o.isHost) subParts.push("방장");
+      if (m.affil) subParts.push(m.affil);
+      else subParts.push(m.mode === "open" ? (m.isMe ? "소속은 비공개예요" : "함께 번개한 학우") : "블라인드 프로필");
+      const chips = [
+        ...m.badges.map(b => `<span class="ups-badge ${b === "노쇼 ZERO" ? "is-zero" : ""}">${b === "노쇼 ZERO" ? "✅ " : ""}${escHtml(b)}</span>`),
+        ...(m.mbti ? [`<span class="ups-badge">${escHtml(m.mbti)}</span>`] : [])
+      ].join("");
       const maxPraise = Math.max(1, ...ps.praise.map(x => Number(x[1]) || 0));
       const praiseRows = ps.praise_total > 0
         ? ps.praise.map(([label, n]) => `
@@ -1674,30 +1709,51 @@
               <div class="ups-bar"><i style="width:${Math.round((Number(n) / maxPraise) * 100)}%"></i></div>
             </div>`).join("")
         : `<div class="ups-empty">아직 받은 후기가 없어요. 첫 만남 후 후기가 쌓이면 여기에 보여요.</div>`;
+      return `
+        <div class="ups-head">
+          <span class="ups-av">${escHtml(m.avatar)}</span>
+          <div style="min-width:0;">
+            <div class="ups-name"><span id="prof_prev_nick">${m.tier.tier === 5 && m.mode === "blind" ? "👑 " : ""}${escHtml(m.title)}</span> ${renderSeedTempBadge(m.temp !== undefined ? m.temp : 36.5)}</div>
+            <div class="ups-sub">${escHtml(subParts.join(" · "))}</div>
+            ${chips ? `<div class="ups-chips" style="margin-top:8px;">${chips}</div>` : ""}
+          </div>
+        </div>
+        ${m.bio ? `<div class="ups-bio">“${escHtml(m.bio)}”</div>` : ""}
+        <div class="ups-stats">
+          ${stat(`${ps.meets}회`, "참여 완료")}
+          ${isNew ? stat("신규 학우", "참여 5회부터 이행률 표시", "is-new") : stat(`${ps.reliability}%`, "약속 이행률")}
+          ${stat(`${m.tier.displayTemp}°`, "매너온도")}
+        </div>
+        ${o.compact ? "" : `<div class="ups-sec">함께한 사람들의 평가</div>${praiseRows}`}
+      `;
+    }
+
+    function setMyPublicProfileMode(mode) {
+      state.pf_view_mode = mode === "open" ? "open" : "blind";
+      render();
+    }
+
+    function setUserProfileSheetMode(mode) {
+      if (state.user_profile_view) { state.user_profile_view.mode = mode; render(); }
+    }
+
+    function renderUserProfileSheetHtml() {
+      const v = state.user_profile_view;
+      if (!v) return "";
+      if (!(DB.users || {})[v.uid]) return "";
+      const post = v.postId ? (DB.posts || []).find(p => Number(p.id) === Number(v.postId)) : null;
+      const isHost = post && String(post.author_id) === String(v.uid);
+      const m = buildPublicProfileModel(v.uid, { mode: v.mode });
       const label = "이 학우";
       return `
         <div class="ups-backdrop" onclick="if(event.target===this) closeUserProfileSheet()">
           <div class="ups-panel" role="dialog" aria-modal="true" aria-label="학우 프로필">
             <div class="ups-grabber"></div>
             <button type="button" class="ups-close" aria-label="프로필 닫기" onclick="closeUserProfileSheet()">✕</button>
-            <div class="ups-head">
-              <span class="ups-av">${escHtml(avatar)}</span>
-              <div style="min-width:0;">
-                <div class="ups-name">${escHtml(title)} ${renderSeedTempBadge(temp !== undefined ? temp : u.manner_temp)}</div>
-                <div class="ups-sub">${escHtml(subParts.join(" · "))}</div>
-                ${badgeChips ? `<div class="ups-chips" style="margin-top:8px;">${badgeChips}</div>` : ""}
-              </div>
-            </div>
-            ${bio ? `<div class="ups-bio">“${escHtml(bio)}”</div>` : ""}
-            <div class="ups-stats">
-              ${stat(`${ps.meets}회`, "참여 완료")}
-              ${isNew ? stat("신규 학우", `참여 ${5}회부터 이행률 표시`, "is-new") : stat(`${ps.reliability}%`, "약속 이행률")}
-              ${stat(`${tier.displayTemp}°`, "매너온도")}
-            </div>
-            <div class="ups-sec">함께한 사람들의 평가</div>
-            ${praiseRows}
-            <div class="ups-safe">🎭 이름·연락처는 보이지 않아요. 대화는 앱 안에서만 해요.</div>
-            ${!isMe ? `
+            ${m.isMe ? renderPublicProfileModeToggle(m.mode, "setUserProfileSheetMode") : ""}
+            ${renderPublicProfileHtml(m, { isHost })}
+            <div class="ups-safe">🎭 ${m.mode === "open" ? "연락처는 보이지 않아요. 대화는 앱 안에서만 해요." : "이름·학과·연락처는 보이지 않아요. 대화는 앱 안에서만 해요."}</div>
+            ${!m.isMe ? `
               <div class="ups-actions">
                 <button type="button" class="ups-link danger" onclick="state.user_profile_view=null; reportContentOrUser('${escHtml(v.uid)}', '${label}', { postId: ${post ? post.id : "null"}, context: 'profile', defaultType: 'chat_abuse' })">신고하기</button>
                 <button type="button" class="ups-link" onclick="state.user_profile_view=null; blockUser('${escHtml(v.uid)}', '${label}')">차단하기</button>
@@ -1705,6 +1761,14 @@
           </div>
         </div>
       `;
+    }
+
+    function renderPublicProfileModeToggle(mode, fn) {
+      return `
+        <div class="ups-toggle" role="tablist" aria-label="보이는 시점">
+          <button type="button" role="tab" aria-selected="${mode === "blind"}" class="${mode === "blind" ? "on" : ""}" onclick="${fn}('blind')">수락 전</button>
+          <button type="button" role="tab" aria-selected="${mode === "open"}" class="${mode === "open" ? "on" : ""}" onclick="${fn}('open')">수락 후</button>
+        </div>`;
     }
 
     // =========================================================
@@ -11171,7 +11235,7 @@
                     ${isCurrentUserAdmin() ? `<span style="font-size:var(--fs-xs); background:#EEF8F3; color:#1F6A52; font-weight:700; padding:2px 8px; border-radius:var(--radius-chip);">운영진</span>` : ""}
                   </div>
                   <div style="font-size:var(--fs-sm); color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
-                    학교 인증 · ${escHtml(myTier.name)}
+                    ${escHtml(myTier.name)}${(() => { const c = splitCollegeDeptClient(user.department)[0]; return c ? ` · ${escHtml(c)}` : ""; })()}
                   </div>
                 </div>
               </div>
@@ -11223,6 +11287,19 @@
 
           <!-- 인증 뱃지 4종 박스 (FLOW 7: 다음 획득 뱃지 강조) -->
           <div class="pf-side">
+          <!-- 다른 학우에게 보이는 내 프로필 (타인이 아바타를 눌렀을 때 뜨는 화면과 동일) -->
+          <div class="pf-public" style="background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-card); padding:18px 20px; margin-bottom:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+              <span style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary);">다른 학우에게 보이는 내 프로필</span>
+              ${renderPublicProfileModeToggle(state.pf_view_mode || "blind", "setMyPublicProfileMode")}
+            </div>
+            <div class="ups-card">
+              ${renderPublicProfileHtml(buildPublicProfileModel(state.user_id, { mode: state.pf_view_mode || "blind" }))}
+            </div>
+            <div class="ups-safe" style="margin-top:12px;">🎭 ${(state.pf_view_mode || "blind") === "open" ? "수락 후에는 닉네임과 공개로 설정한 소속·MBTI가 보여요." : "수락 전에는 등급 이름과 단과대까지만 보여요. 닉네임·학과·MBTI는 숨겨져요."}</div>
+            <button type="button" class="ups-edit-btn" onclick="toggleProfileSection('edit')">프로필 정보 수정 ›</button>
+          </div>
+
           ${(() => {
             const nextBadge = (myStats.badgeCatalog || []).find(b => !b.earned);
             return `
@@ -11759,23 +11836,11 @@
     function updateProfilePreviewLive() {
       captureProfileEditDraft();
       const d = state.profile_edit_draft || {};
-      const nick = (d.nickname || "").trim() || "학우";
-      const dept = (d.department || "").trim() || "울산대";
-      const mbti = d.mbti || "모름/비공개";
-      const bio = (d.bio || "").trim() || "한줄 자기소개를 입력해 보세요!";
       const mode = state.profile_preview_mode || "blind";
-      const nickEl = document.getElementById("prof_prev_nick");
-      const subEl = document.getElementById("prof_prev_sub");
-      const bioEl = document.getElementById("prof_prev_bio");
+      const prevCard = document.getElementById("prof_prev_card");
+      if (prevCard) prevCard.innerHTML = renderPublicProfileHtml(buildPublicProfileModel(state.user_id, { mode, draft: d }), { compact: true });
       const nickCnt = document.getElementById("prof_nick_cnt");
       const bioCnt = document.getElementById("prof_bio_cnt");
-      if (nickEl) nickEl.textContent = nick;
-      if (subEl) {
-        subEl.textContent = (mode === "blind")
-          ? `${getBroadCollege(dept)} · MBTI 비공개`
-          : `${dept} · ${mbti}`;
-      }
-      if (bioEl) bioEl.textContent = bio;
       if (nickCnt) nickCnt.textContent = `${(d.nickname || "").length}/12`;
       const nickHint = document.getElementById("prof_nick_hint");
       if (nickHint) {
@@ -11962,24 +12027,8 @@
               </div>
             </div>
 
-            <div style="background:#FFFFFF; border:1.5px solid #E5EAE7; border-radius:var(--radius-card); padding:16px; margin-bottom:20px; box-shadow:0 4px 14px rgba(0,0,0,0.03);">
-              <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
-                <span style="width:54px; height:54px; border-radius:var(--radius-chip); background:#EEF8F3; font-size:var(--fs-2xl); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
-                  ${escHtml(avatar)}
-                </span>
-                <div style="min-width:0; flex:1;">
-                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                    <span id="prof_prev_nick" style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary);">${escHtml(nick || '학우')}</span>
-                    <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; background:#EEF8F3; padding:2px 9px; border-radius:var(--radius-chip);">${myTier.tier === 5 ? '👑 ' : ''}${escHtml(myTier.name)} · ${myTier.displayTemp}°C</span>
-                  </div>
-                  <div id="prof_prev_sub" style="font-size:var(--fs-sm); color:var(--text-secondary); margin-top:3px;">
-                    ${mode === 'blind' ? `${escHtml(getBroadCollege(dept || '울산대'))} · MBTI 비공개` : `${escHtml(dept || '울산대')} · ${escHtml(mbti)}`}
-                  </div>
-                </div>
-              </div>
-              <div style="background:#EEF8F3; border-radius:var(--radius-btn); padding:10px 13px; font-size:var(--fs-sm); font-weight:600; color:#1E6B52; line-height:1.45;">
-                <span style="opacity:0.55; margin-right:4px;">“</span><span id="prof_prev_bio">${escHtml(bio || '한줄 자기소개를 입력해 보세요!')}</span>
-              </div>
+            <div id="prof_prev_card" class="ups-card" style="margin-bottom:20px;">
+              ${renderPublicProfileHtml(buildPublicProfileModel(state.user_id, { mode, draft: d }), { compact: true })}
             </div>
 
             <!-- 2) 6종 비주얼 원형 아바타 피커 -->
