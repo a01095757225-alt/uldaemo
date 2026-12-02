@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202col1" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202ups1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -1600,6 +1600,99 @@
               <button type="button" class="btn" style="flex:1; height:46px; border-radius:var(--radius-btn); font-size:var(--fs-md); font-weight:700; background:#F2F4F3; color:#4E5968; border:none; cursor:pointer;" onclick="closeConfirmDialog()">${escHtml(d.cancelText || "돌아가기")}</button>
               <button type="button" class="btn ${d.isDanger ? 'btn-danger' : 'btn-primary'}" style="flex:1; height:46px; border-radius:var(--radius-btn); font-size:var(--fs-md); font-weight:700; cursor:pointer; ${d.isDanger ? 'background:#E53E3E; color:#FFFFFF;' : ''}" onclick="handleConfirmDialogAction()">${escHtml(d.confirmText || "확인")}</button>
             </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 다른 학우 프로필 시트 (동물 아바타를 누르면 열림)
+    // 블라인드 원칙: 닉네임·단과대·학과·MBTI·연락처는 보여주지 않는다 (서버도 타인의 해당 필드를 내려주지 않음).
+    // =========================================================
+    function isAcceptedTogether(uidA, uidB) {
+      const a = String(uidA || ""), b = String(uidB || "");
+      if (!a || !b || a === b) return false;
+      const approved = (DB.applications || []).filter(x => x.status === "승인됨");
+      return (DB.posts || []).some(p => {
+        if (!p) return false;
+        const members = new Set([String(p.author_id), ...approved.filter(x => Number(x.post_id) === Number(p.id)).map(x => String(x.applicant_id))]);
+        return members.has(a) && members.has(b);
+      });
+    }
+
+    function openUserProfileSheet(uid, postId, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const id = String(uid || "");
+      if (!id || !(DB.users || {})[id]) return;
+      state.user_profile_view = { uid: id, postId: postId ? Number(postId) : null };
+      render();
+    }
+
+    function closeUserProfileSheet() {
+      state.user_profile_view = null;
+      render();
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && state.user_profile_view) {
+        e.stopImmediatePropagation();
+        closeUserProfileSheet();
+      }
+    }, true);
+
+    function renderUserProfileSheetHtml() {
+      const v = state.user_profile_view;
+      if (!v) return "";
+      const u = (DB.users || {})[v.uid];
+      if (!u) return "";
+      const isMe = String(v.uid) === String(state.user_id);
+      const st = getUserStatsAndBadges(v.uid);
+      const temp = resolveUserTempForTier(v.uid);
+      const tier = getTierByTemp(temp !== undefined ? temp : u.manner_temp);
+      const avatar = String(u.avatar || "🐶").split(" ")[0];
+      const post = v.postId ? (DB.posts || []).find(p => Number(p.id) === Number(v.postId)) : null;
+      const isHost = post && String(post.author_id) === String(v.uid);
+      const together = isMe || isAcceptedTogether(state.user_id, v.uid);
+      const earnedBadges = (st.badges || []).filter(b => b.earned !== false).length;
+      const title = isMe ? `${u.nickname || "나"} (나)` : `${tier.tier === 5 ? "👑 " : ""}${tier.name}`;
+      const subParts = [];
+      if (isHost) subParts.push("이 번개의 방장");
+      subParts.push(isMe ? "다른 학우에게는 블라인드로 보여요" : (together ? "함께 번개한 학우" : "블라인드 프로필"));
+      const bio = String(u.bio || "").trim();
+      const badgesHtml = renderVerifiedBadgePills(v.uid, 4);
+      const stat = (num, label) => `<div class="ups-stat"><b>${num}</b><span>${label}</span></div>`;
+      const praise = [
+        ["즐거운 대화", st.talkPraiseCnt],
+        ["시간 약속", st.timePraiseCnt],
+        ["친절한 매너", st.kindPraiseCnt]
+      ].filter(x => x[1] > 0);
+      const label = "이 학우";
+      return `
+        <div class="ups-backdrop" onclick="if(event.target===this) closeUserProfileSheet()">
+          <div class="ups-panel" role="dialog" aria-modal="true" aria-label="학우 프로필">
+            <div class="ups-grabber"></div>
+            <button type="button" class="ups-close" aria-label="프로필 닫기" onclick="closeUserProfileSheet()">✕</button>
+            <div class="ups-head">
+              <span class="ups-av">${escHtml(avatar)}</span>
+              <div style="min-width:0;">
+                <div class="ups-name">${escHtml(title)} ${renderSeedTempBadge(temp !== undefined ? temp : u.manner_temp)}</div>
+                <div class="ups-sub">${escHtml(subParts.join(" · "))}</div>
+              </div>
+            </div>
+            ${bio ? `<div class="ups-bio">“${escHtml(bio)}”</div>` : ""}
+            <div class="ups-gauge">${renderTempGauge(temp !== undefined ? temp : u.manner_temp, true)}</div>
+            <div class="ups-stats">
+              ${stat(st.validMeets, "번개 참여")}
+              ${stat(st.totalPraiseCnt, "받은 칭찬")}
+              ${stat(`${earnedBadges}/4`, "인증 뱃지")}
+            </div>
+            ${praise.length ? `<div class="ups-sec">받은 칭찬</div><div class="ups-chips">${praise.map(x => `<span class="ups-chip">${escHtml(x[0])} <b>${x[1]}</b></span>`).join("")}</div>` : ""}
+            ${badgesHtml ? `<div class="ups-sec">인증 뱃지</div><div class="ups-chips">${badgesHtml}</div>` : ""}
+            <div class="ups-safe">🎭 이름·학과·연락처는 프로필에 보이지 않아요. 대화는 앱 안에서만 해요.</div>
+            ${!isMe ? `
+              <div class="ups-actions">
+                <button type="button" class="ups-link danger" onclick="state.user_profile_view=null; reportContentOrUser('${escHtml(v.uid)}', '${label}', { postId: ${post ? post.id : "null"}, context: 'profile', defaultType: 'chat_abuse' })">신고하기</button>
+                <button type="button" class="ups-link" onclick="state.user_profile_view=null; blockUser('${escHtml(v.uid)}', '${label}')">차단하기</button>
+              </div>` : ""}
           </div>
         </div>
       `;
@@ -3545,6 +3638,7 @@
           <button id="btn-scroll-top" class="floating-top-btn" onclick="scrollToTop()" aria-label="맨 위로 가기" title="맨 위로 가기">
             ${getSvgIcon('chevron-up', 20, '#287D62', 2.6)}
           </button>
+          ${renderUserProfileSheetHtml()}
           ${renderConfirmDialogHtml()}
           ${renderWithdrawModalHtml()}
           ${renderReportModalHtml()}
@@ -4863,8 +4957,10 @@
             <span class="v2-tag">📍 ${escHtml(post.location)}${distText}</span>
           </div>
           <div style="display:flex; align-items:center; gap:6px; margin-top:8px;">
-            <span style="font-size:13px; line-height:1;">${escHtml(authorAvatar)}</span>
-            <span style="font-size:var(--fs-xs); font-weight:700; color:#4E5968;">${authorTier.tier === 5 ? '👑 ' : ''}${escHtml(authorTier.name)}</span>
+            <button type="button" class="feed-author-btn" aria-label="방장 프로필 보기" onclick="openUserProfileSheet('${escHtml(post.author_id)}', ${post.id}, event)">
+              <span style="font-size:13px; line-height:1;">${escHtml(authorAvatar)}</span>
+              <span style="font-size:var(--fs-xs); font-weight:700; color:#4E5968;">${authorTier.tier === 5 ? '👑 ' : ''}${escHtml(authorTier.name)}</span>
+            </button>
             ${renderSeedTempBadge(authorRawTemp)}
           </div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #F2F4F3;">
@@ -5668,7 +5764,7 @@
               return `
                 <div style="background:#FFFFFF; border:1px solid #D5E8DE; border-radius:var(--radius-card); padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
                   <div onclick="openDetailModal(${post.id})" style="display:flex; align-items:center; gap:10px; min-width:0; flex:1; cursor:pointer;">
-                    <span style="width:38px; height:38px; border-radius:var(--radius-chip); background:#F7F9F8; font-size:var(--fs-xl); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${escHtml(apAvatar)}</span>
+                    <button type="button" class="u-av-btn" aria-label="신청 학우 프로필 보기" onclick="openUserProfileSheet('${escHtml(a.applicant_id)}', ${post.id}, event)" style="width:38px; height:38px; border-radius:var(--radius-chip); background:#F7F9F8; font-size:var(--fs-xl); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:none; padding:0;">${escHtml(apAvatar)}</button>
                     <div style="min-width:0; flex:1;">
                       <div style="font-size:var(--fs-md); font-weight:800; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(apUser.nickname || '학우')} · ${apTemp}°C</div>
                       <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(post.title)}</div>
@@ -7156,7 +7252,7 @@
       const avatarOf = (uid) => String(((DB.users[uid] || {}).avatar) || "🙂").split(" ")[0];
       const filled = [post.author_id, ...approved.map(a => a.applicant_id)].slice(0, 6);
       const emptyCnt = Math.min(6 - filled.length, remain);
-      const avatarsHtml = filled.map(uid => `<span class="pcd-av">${escHtml(avatarOf(uid))}</span>`).join("")
+      const avatarsHtml = filled.map(uid => `<button type="button" class="pcd-av u-av-btn" aria-label="참여 학우 프로필 보기" onclick="openUserProfileSheet('${escHtml(uid)}', ${post.id}, event)">${escHtml(avatarOf(uid))}</button>`).join("")
         + Array.from({ length: Math.max(0, emptyCnt) }, () => `<span class="pcd-av is-empty">+</span>`).join("");
 
       let ctaHtml;
@@ -7197,7 +7293,7 @@
               </div>
               <div class="pcd-host">
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <span class="pcd-host-av">${escHtml(String(author.avatar || "🐶").split(" ")[0])}</span>
+                  <button type="button" class="pcd-host-av u-av-btn" aria-label="방장 프로필 보기" onclick="openUserProfileSheet('${escHtml(post.author_id)}', ${post.id}, event)">${escHtml(String(author.avatar || "🐶").split(" ")[0])}</button>
                   <div style="min-width:0;">
                     <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                       <b style="font-size:15px; color:#191F28;">${authorTier.tier === 5 ? "👑 " : ""}${escHtml(authorTier.name)}</b>
@@ -7542,7 +7638,7 @@
                     return `
                       <div class="applicant-row" style="background:#F7F9F8; border-radius:var(--radius-card); padding:12px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
                         <div class="applicant-info" style="display:flex; align-items:center; gap:10px; min-width:0;">
-                          <span style="width:40px; height:40px; border-radius:var(--radius-card); background:#FFFFFF; font-size:var(--fs-xl); line-height:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${escHtml(apAvatar)}</span>
+                          <button type="button" class="u-av-btn" aria-label="신청 학우 프로필 보기" onclick="openUserProfileSheet('${escHtml(a.applicant_id)}', ${post.id}, event)" style="width:40px; height:40px; border-radius:var(--radius-card); background:#FFFFFF; font-size:var(--fs-xl); line-height:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:none; padding:0;">${escHtml(apAvatar)}</button>
                           <div style="min-width:0;">
                             <div style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary);">${escHtml(apTier.name)} · ${apTier.displayTemp}°C</div>
                             <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">${escHtml(apDeptText)}</div>
@@ -7586,9 +7682,9 @@
                   ${isAuthor && !isPastPost ? `<span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; background:#EEF8F3; padding:3px 9px; border-radius:var(--radius-chip);">수락 전엔 타인에게 단과대만 보여요</span>` : ''}
                 </div>
                 <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
-                  <span style="width:48px; height:48px; border-radius:var(--radius-card); background:#EEF8F3; font-size:var(--fs-2xl); line-height:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                  <button type="button" class="u-av-btn" aria-label="방장 프로필 보기" onclick="openUserProfileSheet('${escHtml(post.author_id)}', ${post.id}, event)" style="width:48px; height:48px; border-radius:var(--radius-card); background:#EEF8F3; font-size:var(--fs-2xl); line-height:1; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; border:none; padding:0;">
                     ${escHtml(hostAvatar)}
-                  </span>
+                  </button>
                   <div style="min-width:0; flex:1;">
                     <div style="font-size:var(--fs-lg); font-weight:800; color:var(--text-primary);">${escHtml(hostTier.name)} · ${hostTier.displayTemp}°C</div>
                     <div style="font-size:var(--fs-sm); color:var(--text-secondary); margin-top:2px;">${escHtml(mbtiDisplay)} · 호평 ${authorSt.totalPraiseCnt}회</div>
@@ -10369,7 +10465,7 @@
           return `
             <div class="chat-msg-row other ${isSameAsPrev ? 'grouped' : ''}">
               ${!isSameAsPrev
-                ? `<div class="chat-avatar-mini">${(senderUser.avatar || "🐶").split(" ")[0]}</div>`
+                ? `<button type="button" class="chat-avatar-mini u-av-btn" aria-label="학우 프로필 보기" onclick="openUserProfileSheet('${escHtml(m.sender_id)}', ${Number(postId)}, event)">${(senderUser.avatar || "🐶").split(" ")[0]}</button>`
                 : `<div class="chat-avatar-spacer"></div>`}
               <div class="chat-bubble-col other">
                 ${!isSameAsPrev ? `
