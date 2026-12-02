@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202cat1" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202cafe1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -3088,7 +3088,7 @@
       ];
 
       return `
-        <div style="max-width:920px;">
+        <div style="max-width:640px;">
           <div class="v3-modal-head">
             <div class="v3-modal-head-left">
               ${renderV3BackBtn("state.active_modal=null; render();", "학식 닫기")}
@@ -3116,52 +3116,61 @@
             }).join("")}
           </div>
 
-          <!-- 아침 · 점심 · 저녁 3열 에디토리얼 카드 (모바일 1열 / PC 3열) -->
-          <div class="pc-cafe-3col" style="display:grid; gap:14px;">
-            ${mealCols.map(mc => {
-              const mainItems = mc.list.filter(it => !it.startsWith("[") && it !== "쌀밥" && !it.includes("김치") && !it.includes("단무지"));
-              const previewMain = mainItems.slice(0, 2).map(s => s.replace(/\([^)]*\)/g, "").trim()).join(" · ") || "미운영";
-              const mealStatus = getCafeteriaMealStatus(curDay.date, mc.key, mc.list);
-              const nowH = new Date().getHours() + new Date().getMinutes() / 60;
-              const isTodayDay = curDay.date === getTodayStr();
-              let statusPill = `<span class="v2-status-pill open">● 운영 중</span>`;
-              if (mealStatus.disabled || mc.list.length === 0) {
-                statusPill = `<span class="v2-status-pill closed">운영 종료</span>`;
-              } else if (isTodayDay) {
-                const startH = mc.key === "breakfast" ? 7.5 : (mc.key === "lunch" ? 11.5 : 17.0);
-                const endH = mc.key === "breakfast" ? 9.0 : (mc.key === "lunch" ? 13.0 : 18.5);
-                if (nowH < startH) statusPill = `<span class="v2-status-pill soon">곧 시작</span>`;
-                else if (nowH > endH) statusPill = `<span class="v2-status-pill closed">운영 종료</span>`;
-              }
-              return `
-                <div style="background:${mc.highlight ? '#EEF8F3' : '#FFFFFF'}; border:${mc.highlight ? '1.5px solid #287D62' : '1.5px solid #E5E8EB'}; border-radius:var(--radius-card); padding:20px; display:flex; flex-direction:column; justify-content:space-between;">
-                  <div>
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                      <span style="font-size:var(--fs-sm); font-weight:800; color:${mc.highlight ? '#287D62' : '#6B7684'};">${mc.label}</span>
-                      ${statusPill}
-                    </div>
-                    <div style="font-size:var(--fs-xs); color:var(--text-secondary); font-weight:600; margin-bottom:6px;">${mc.time}</div>
-                    <div style="font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); line-height:1.35; margin:6px 0 12px; padding-bottom:12px; border-bottom:1px solid ${mc.highlight ? '#C5E6D6' : '#F2F4F3'};">
-                      ${escHtml(previewMain)}
-                    </div>
-                    <div style="font-size:var(--fs-sm); color:#4E5968; line-height:1.6; margin-bottom:16px;">
-                      ${mc.list.length > 0 ? mc.list.map(it => {
-                        if (it.startsWith("[")) return `<div style="font-weight:800; color:#287D62; margin-top:6px; font-size:var(--fs-xs);">${escHtml(it)}</div>`;
-                        const dispItem = state.cafe_show_allergy ? it : String(it).replace(/\([^)]*\)/g, "").trim();
-                        return `<div>· ${escHtml(dispItem)}</div>`;
-                      }).join("") : '<span style="color:var(--text-secondary);">운영 정보가 없어요</span>'}
+          <!-- 끼니별 접이식 카드: 메인 메뉴만 보이고, 누르면 전체 식단 -->
+          <div class="cafe-list">
+            ${(() => {
+              const todayStr = getTodayStr();
+              const dayNorm = normalizeCafeteriaDate(curDay.date) || todayStr;
+              const now = new Date();
+              const nowMin = now.getHours() * 60 + now.getMinutes();
+              const rangeMap = { breakfast: [450, 540], lunch: [690, 780], dinner: [1020, 1110] };
+              const rankMap = { open: 0, soon: 1, upcoming: 1, closed: 2, off: 3 };
+              const cards = mealCols.map(mc => {
+                const mainItems = mc.list.filter(it => !it.startsWith("[") && it !== "쌀밥" && !it.includes("김치") && !it.includes("단무지") && !it.includes("깍두기"));
+                const previewMain = mainItems.slice(0, 2).map(s => s.replace(/\([^)]*\)/g, "").replace(/[()]/g, "").trim()).join(" · ") || "미운영";
+                const mealStatus = getCafeteriaMealStatus(curDay.date, mc.key, mc.list);
+                let st = "upcoming", stLabel = "운영 예정";
+                if (mc.list.length === 0) { st = "off"; stLabel = "미운영"; }
+                else if (dayNorm < todayStr) { st = "closed"; stLabel = "운영 종료"; }
+                else if (dayNorm === todayStr) {
+                  const [s0, e0] = rangeMap[mc.key];
+                  if (nowMin < s0) { st = "soon"; stLabel = s0 - nowMin <= 60 ? "곧 시작" : "운영 전"; }
+                  else if (nowMin <= e0) { st = "open"; stLabel = "● 운영 중"; }
+                  else { st = "closed"; stLabel = "운영 종료"; }
+                }
+                return { mc, previewMain, mealStatus, st, stLabel };
+              });
+              if (dayNorm === todayStr) cards.sort((a, b) => rankMap[a.st] - rankMap[b.st]);
+              return cards.map(({ mc, previewMain, mealStatus, st, stLabel }) => {
+                const isOpen = state.cafe_open_meal === mc.key;
+                const pillCls = st === "open" ? "open" : (st === "soon" || st === "upcoming" ? "soon" : "closed");
+                const dimmed = st === "closed" || st === "off";
+                return `
+                  <div class="cafe-card${st === "open" ? " is-live" : ""}${dimmed ? " is-dim" : ""}${isOpen ? " is-expanded" : ""}">
+                    <button type="button" class="cafe-card-head" aria-expanded="${isOpen}" onclick="state.cafe_open_meal = state.cafe_open_meal === '${mc.key}' ? null : '${mc.key}'; render();">
+                      <div class="cafe-card-row">
+                        <span class="cafe-card-title">${escHtml(mc.label)}</span>
+                        <span class="v2-status-pill ${pillCls}">${stLabel}</span>
+                      </div>
+                      <div class="cafe-card-time">${mc.time}</div>
+                      <div class="cafe-card-main">${escHtml(previewMain)}</div>
+                    </button>
+                    ${isOpen ? `
+                      <div class="cafe-card-detail">
+                        ${mc.list.length > 0 ? mc.list.map(it => {
+                          if (it.startsWith("[")) return `<div class="cafe-detail-corner">${escHtml(it.replace(/^\[\s*|\s*\]$/g, ""))}</div>`;
+                          const dispItem = state.cafe_show_allergy ? it : String(it).replace(/\([^)]*\)/g, "").trim();
+                          return `<div class="cafe-detail-item">${escHtml(dispItem)}</div>`;
+                        }).join("") : '<div class="cafe-detail-item" style="color:var(--text-secondary);">운영 정보가 없어요</div>'}
+                      </div>` : ""}
+                    <div class="cafe-card-foot">
+                      <button type="button" class="cafe-more-btn" onclick="state.cafe_open_meal = state.cafe_open_meal === '${mc.key}' ? null : '${mc.key}'; render();">${isOpen ? "접기 ▴" : "전체 메뉴 ▾"}</button>
+                      ${mealStatus.disabled ? "" : `<button type="button" class="cafe-meetup-btn" onclick="openMeetupFromCafeteria('${escHtml(curDay.day)} ${mc.mealName}', '${escHtml(previewMain)}', '${escHtml(curDay.date)}', '${mc.key}')">🍚 이 메뉴로 밥약 열기</button>`}
                     </div>
                   </div>
-                  ${mealStatus.disabled ? `
-                    <button type="button" disabled style="width:100%; height:42px; border-radius:var(--radius-chip); border:none; background:#F2F4F3; color:var(--text-secondary); font-size:var(--fs-sm); font-weight:700; cursor:not-allowed;">${escHtml(mealStatus.reason)}</button>
-                  ` : `
-                    <button type="button" onclick="openMeetupFromCafeteria('${escHtml(curDay.day)} ${mc.mealName}', '${escHtml(previewMain)}', '${escHtml(curDay.date)}', '${mc.key}')" style="width:100%; height:42px; border-radius:var(--radius-chip); border:none; background:${mc.highlight ? '#287D62' : '#F7F9F8'}; color:${mc.highlight ? '#FFFFFF' : '#287D62'}; font-size:var(--fs-md); font-weight:800; cursor:pointer;">
-                      🍚 이 메뉴로 밥약 열기
-                    </button>
-                  `}
-                </div>
-              `;
-            }).join("")}
+                `;
+              }).join("");
+            })()}
           </div>
         </div>
       `;
