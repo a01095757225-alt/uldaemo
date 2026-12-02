@@ -6248,6 +6248,20 @@
       if (listEl) listEl.style.display = "block";
     }
 
+    function syncCreateTitleChipHighlight() {
+      const titleEl = document.getElementById("c_title");
+      const cur = titleEl ? titleEl.value.trim() : "";
+      document.querySelectorAll("#create-title-chips-wrap .create-title-chip").forEach(btn => {
+        const preset = (btn.getAttribute("data-preset-title") || "").trim();
+        const on = Boolean(cur && preset && cur === preset);
+        btn.classList.toggle("active", on);
+        btn.style.background = on ? "#EEF8F3" : "#F7F9F8";
+        btn.style.color = on ? "#287D62" : "var(--text-secondary)";
+        btn.style.border = on ? "1.5px solid #287D62" : "1.5px solid transparent";
+        btn.style.fontWeight = on ? "800" : "600";
+      });
+    }
+
     function setCreateTitle(t, cat, loc) {
       const el = document.getElementById("c_title");
       if (el) el.value = t;
@@ -6257,6 +6271,8 @@
         if (locEl) locEl.value = loc;
       }
       setCreateQuickTime("30min");
+      syncCreateTitleChipHighlight();
+      updateCreatePreview();
     }
 
     function setCreateQuickTime(type) {
@@ -6362,11 +6378,18 @@
       return { key: "밥약", list: CREATE_TITLE_PRESETS_BY_CAT["밥약"] };
     }
 
-    function renderCreateTitleChipsHtml(catVal) {
+    function renderCreateTitleChipsHtml(catVal, currentTitle) {
       const { list } = getCreateTitlePresetsForCat(catVal);
-      return list.map((item, idx) => `
-        <button type="button" class="quick-chip" style="min-height:44px; border:none; background:${idx === 0 ? '#EEF8F3' : '#F7F9F8'}; color:${idx === 0 ? '#287D62' : 'var(--text-secondary)'};" onclick="setCreateTitle('${escHtml(item.title)}', '${escHtml(catVal)}', '${escHtml(item.loc)}')">${escHtml(item.title)}</button>
-      `).join("");
+      const cur = (currentTitle !== undefined
+        ? String(currentTitle || "")
+        : ((document.getElementById("c_title") || {}).value || "")
+      ).trim();
+      return list.map((item) => {
+        const on = Boolean(cur && cur === item.title);
+        return `
+          <button type="button" class="quick-chip create-title-chip ${on ? 'active' : ''}" data-preset-title="${escHtml(item.title)}" style="min-height:44px; border:${on ? '1.5px solid #287D62' : '1.5px solid transparent'}; background:${on ? '#EEF8F3' : '#F7F9F8'}; color:${on ? '#287D62' : 'var(--text-secondary)'}; font-weight:${on ? '800' : '600'};" onclick="setCreateTitle('${escHtml(item.title)}', '${escHtml(catVal)}', '${escHtml(item.loc)}')">${escHtml(item.title)}</button>
+        `;
+      }).join("");
     }
 
     function setCreateMax(num) {
@@ -6554,7 +6577,7 @@
 
                   <label class="cw-label" for="c_title">번개 제목 <span class="cw-count"><span id="c_title_count">${String(prefillTitle).length}</span> / 30</span></label>
                   <input id="c_title" class="input cw-input cw-input-lg" maxlength="30" value="${escHtml(prefillTitle)}" placeholder="예: 학생회관 학식 같이 먹어요" autocomplete="off" />
-                  <div id="create-title-chips-wrap" class="h-scroll-row cw-chip-row">${renderCreateTitleChipsHtml(defaultCat)}</div>
+                  <div id="create-title-chips-wrap" class="h-scroll-row cw-chip-row">${renderCreateTitleChipsHtml(defaultCat, prefillTitle)}</div>
                   <button type="button" class="cw-blind-link" onclick="openBlindPreviewModal()">🔒 ${escHtml(COPY.blindNotice)}</button>
                 </section>
 
@@ -6792,6 +6815,7 @@
       const titleEl = document.getElementById("c_title");
       const cntEl = document.getElementById("c_title_count");
       if (titleEl && cntEl) cntEl.textContent = String(titleEl.value.length);
+      syncCreateTitleChipHighlight();
       const v = (id) => { const el = document.getElementById(id); return el ? el.value : ""; };
       const whenTxt = formatCreateWhenShort(v("c_date"), v("c_time"));
       const sum = document.getElementById("c_when_summary");
