@@ -159,3 +159,19 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
   - 확인하지 못한 것: 없음
 - 다음 작업자 주의점:
   - `setCreateTitle` 재클릭 취소 시에는 카테고리(`c_cat`)까지 초기화하지 않고 제목만 비우도록 유지함
+
+
+### 2026-12-02 · 안티그래비티 · 안드로이드 플레이스토어(TWA) 출시 사전 준비
+- 브랜치 / 커밋: `main` 직접 반영 (같은 커밋에 본 기록 포함)
+- 바꾼 파일과 주요 내용:
+  - `icon-512.png` (신규): `icon-192.png` 기반 512×512 PNG 앱 아이콘 생성
+  - `manifest.json`: `id`, `scope`, `lang`, `orientation`, `categories` 및 `icon-512.png`(`any`, `maskable`) 추가
+  - `.well-known/assetlinks.json` (신규): Android TWA 디지털 애셋 링크 템플릿(`package_name: app.uladaemo.twa`) 생성
+  - `vercel.json`: `icon-512.png` 및 `.well-known/assetlinks.json` 정적 빌드·라우팅 추가
+- 한 일:
+  - PWABuilder / Bubblewrap 기반 Google Play Store `.aab` 패키징 시 필요한 512px 아이콘, 매니페스트 필수 필드, `/.well-known/assetlinks.json` 서빙 경로를 사전 구축함
+- 확인한 것 / 확인하지 못한 것:
+  - 확인한 것: `manifest.json`, `.well-known/assetlinks.json`, `vercel.json` JSON 파싱 통과 및 실서비스 URL 응답 확인 예정
+  - 확인하지 못한 것: 실제 Google Play Console 업로드 후 발급되는 앱 서명 SHA-256 지문 등록 (플레이 콘솔 등록 후 `assetlinks.json`에 입력 필요)
+- 다음 작업자 주의점:
+  - 플레이스토어 패키지 ID를 `app.uladaemo.twa` 외 다른 값으로 변경할 경우 `.well-known/assetlinks.json`의 `package_name`도 함께 맞출 것

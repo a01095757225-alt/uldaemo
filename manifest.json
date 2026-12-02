@@ -1,11 +1,16 @@
 {
+  "id": "/",
   "name": "울대모 - 캠퍼스 안심 번개",
   "short_name": "울대모",
   "description": "울산대학교 캠퍼스 안심 번개 매칭 플랫폼",
+  "lang": "ko",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#FFFFFF",
   "theme_color": "#287D62",
+  "categories": ["social", "education", "lifestyle"],
   "icons": [
     {
       "src": "/favicon.png",
@@ -20,7 +25,20 @@
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
