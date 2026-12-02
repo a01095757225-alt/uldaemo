@@ -6410,3 +6410,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   .cafe-card:not(.is-live):hover { border-color: #C5E6D6; }
 }
 .cafe-more-btn:not(:disabled):active { transform: none !important; opacity: 0.7; }
+
+/* 홈 학식·맛집 바로가기 아이콘: 초록 대신 아이콘별 색 */
+.home-food-ic.is-meal { background: #FFF1E6; }
+.home-food-ic.is-spot { background: #FFECEE; }

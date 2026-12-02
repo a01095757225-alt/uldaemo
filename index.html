@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261202hov2" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261202col1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -37,7 +37,7 @@
   <div id="toast" class="toast"></div>
   <div id="app" class="app-shell"></div>
 
-  <script src="/js/icons.js?v=20261201i2"></script>
+  <script src="/js/icons.js?v=20261202col1"></script>
   <script src="/js/data.js?v=20261118"></script>
   <script src="/js/effects.js?v=20261118"></script>
   <script src="/js/timetable.js?v=20261201tt8"></script>
@@ -3280,7 +3280,7 @@
           <div style="background:#FFFFFF; border:1px solid #E5E8EB; border-radius:var(--radius-card); padding:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
               <span style="display:inline-flex; align-items:center; gap:6px; font-size:var(--fs-xs); font-weight:700; color:#1F6A52;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F04452" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
                 <span>내 주변 맛집 ${spotCnt}곳</span>
               </span>
               <button type="button" style="font-size:var(--fs-xs); font-weight:700; color:#1F6A52; background:none; border:none; cursor:pointer; padding:0;" onclick="openFoodMapModal()">지도 보기 ›</button>
@@ -3313,8 +3313,8 @@
                 <div style="display:flex; flex-direction:column; gap:8px;">
                   ${activeChats.slice(0, 2).map(r => `
                     <div onclick="state.nav_tab='채팅'; state.active_modal=null; openChatRoom(${r.post.id});" style="display:flex; align-items:center; gap:10px; padding:4px 0; cursor:pointer;">
-                      <span style="width:36px; height:36px; border-radius:var(--radius-btn); background:#EEF8F3; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                      <span style="width:36px; height:36px; border-radius:var(--radius-btn); background:#EAF2FE; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3182F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                       </span>
                       <div style="min-width:0; flex:1;">
                         <div style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(r.post.title)}</div>
@@ -5702,8 +5702,8 @@
       return `
         <div class="only-mobile-flex home-food-row">
           <button type="button" class="home-food-card" onclick="openCafeteriaModal()" aria-label="오늘 ${mealLabel} 학식 보기">
-            <span class="home-food-ic">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+            <span class="home-food-ic is-meal">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07B2E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
             </span>
             <span class="home-food-txt">
               <span class="home-food-lbl">오늘 ${mealLabel} 학식</span>
@@ -5711,8 +5711,8 @@
             </span>
           </button>
           <button type="button" class="home-food-card" onclick="openFoodMapModal()" aria-label="내 주변 맛집 지도 보기">
-            <span class="home-food-ic">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F6A52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            <span class="home-food-ic is-spot">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F04452" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
             </span>
             <span class="home-food-txt">
               <span class="home-food-lbl">주변 맛집 ${spotCnt}곳</span>
@@ -6619,14 +6619,14 @@
                   <div style="display:flex; flex-direction:column; gap:8px;">
                     <button type="button" class="dt-trigger-btn" onclick="openCreateDateTimeSheet('date')">
                       <span style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3182F6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                         <span id="c_date_label" style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(formatCreateDateLabel(initDate))}</span>
                       </span>
                       <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; flex-shrink:0;">변경 ›</span>
                     </button>
                     <button type="button" class="dt-trigger-btn" onclick="openCreateDateTimeSheet('time')">
                       <span style="display:inline-flex; align-items:center; gap:8px; min-width:0;">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#287D62" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F07B2E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
                         <span id="c_time_label" style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(formatCreateTimeLabel(initVal))}</span>
                       </span>
                       <span style="font-size:var(--fs-xs); font-weight:700; color:#287D62; flex-shrink:0;">변경 ›</span>

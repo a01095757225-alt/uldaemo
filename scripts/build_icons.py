@@ -6,10 +6,11 @@
 
 색 규칙 (울대모 4색 디자인 시스템):
   A 초록 #287D62 · B 민트 #DDF0E7 · D 진초록 #1F6A52 · W 흰색 · C 차콜 #191F28
-  아이콘의 A/B/D는 CSS 변수(--ic-a/--ic-b/--ic-d)로 바꿀 수 있어
+  아이콘의 A/B/D는 아래 PALETTE의 아이콘별 색이 기본값이고, CSS 변수(--ic-a/--ic-b/--ic-d)로 바꿀 수 있어
   초록 칩 위에서는 흰색 계열로 반전됩니다. 아바타·뱃지는 고정 색입니다.
 """
 import json
+import re
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -330,8 +331,39 @@ avatar("av-hamster", f'''
   <circle cx="12.5" cy="31" r="3" fill="#F5B8B8" opacity=".75"/><circle cx="35.5" cy="31" r="3" fill="#F5B8B8" opacity=".75"/>''')
 
 
+# 아이콘별 기본 색 (a 메인 · b 연한 면 · d 진한 선). 초록 일색을 피하려고 아이콘마다 색을 입힌다.
+# CSS 변수(--ic-a/b/d)의 기본값만 바꾸므로, 초록 칩 위 흰색 반전 같은 기존 덮어쓰기는 그대로 동작한다.
+PINK = ("#EE6C8F", "#FFD6E0", "#C24668")
+BROWN = ("#A8744F", "#EBD7C6", "#7C5233")
+ORANGE = ("#F07B2E", "#FFD9BD", "#C65A14")
+PURPLE = ("#6D5BE8", "#D9D3FF", "#4B3CC0")
+AMBER = ("#E0A000", "#FBE6A5", "#A67A00")
+GREEN = ("#287D62", "#CBEBDC", "#1F6A52")
+YELLOW = ("#F2B705", "#FFF0A8", "#B88A00")
+BLUE = ("#3182F6", "#CFE2FD", "#1F5FC4")
+MAGENTA = ("#B455E0", "#EBD2F8", "#8A32B8")
+RED = ("#F04452", "#FFD0D4", "#C42B38")
+GRAY = ("#6B7684", "#DDE2E8", "#4E5968")
+PALETTE = {
+    "cat-meal": PINK, "cat-cafe": BROWN, "cat-sports": ORANGE, "cat-game": PURPLE, "cat-drink": AMBER,
+    "cat-walk": GREEN, "cat-taxi": YELLOW, "cat-study": BLUE, "cat-karaoke": MAGENTA, "cat-board": RED, "cat-etc": GRAY,
+    "food-rice": PINK, "food-curry": AMBER, "food-pasta": ORANGE, "food-soup": RED, "food-noodle": AMBER,
+    "food-sandwich": BROWN, "food-chicken": ORANGE, "food-coffee": BROWN, "food-tteok": RED, "food-gimbap": GREEN,
+    "food-pizza": ORANGE, "food-sushi": PINK, "food-spicy": RED, "food-cutlet": AMBER, "food-dish": BLUE,
+    "rw-boost": ORANGE, "rw-extra": BLUE, "rw-temp": RED, "rw-ticket": PURPLE, "rw-rocket": BLUE, "rw-gift": RED,
+    "pl-roulette": ORANGE, "pl-balance": BLUE, "pl-stamp": RED,
+    "il-meetup": ORANGE, "il-search": BLUE, "il-bell": AMBER, "il-review": PINK, "il-done": GREEN,
+    "il-offline": GRAY, "il-chat": BLUE,
+}
+
+
+def colored(name, body):
+    a, b, d = PALETTE.get(name, ("#287D62", "#DDF0E7", "#1F6A52"))
+    return body.replace(A, f"var(--ic-a,{a})").replace(B, f"var(--ic-b,{b})").replace(D, f"var(--ic-d,{d})")
+
+
 def build():
-    js_icons = {k: {"vb": v["vb"], "body": v["body"]} for k, v in ICONS.items()}
+    js_icons = {k: {"vb": v["vb"], "body": colored(k, v["body"])} for k, v in ICONS.items()}
     js = f"""// 울대모 전용 SVG 아이콘 (자동 생성 파일 · 직접 고치지 말고 scripts/build_icons.py를 수정 후 다시 실행)
 const UICONS = {json.dumps(js_icons, ensure_ascii=False, separators=(",", ":"))};
 
@@ -420,9 +452,8 @@ function uAvatarName(av) {{
 
     out = os.path.join(ROOT, "assets", "svg")
     for name, v in ICONS.items():
-        body = v["body"]
-        for var, hexv in FILE_COLORS.items():
-            body = body.replace(var, hexv)
+        body = re.sub(r"var\(--ic-[a-z],(#[0-9A-Fa-f]{6})\)", r"\1", colored(name, v["body"]))
+        body = body.replace(W, "#FFFFFF")
         folder = os.path.join(out, v["group"])
         os.makedirs(folder, exist_ok=True)
         svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{v["vb"]}" height="{v["vb"]}" viewBox="0 0 {v["vb"]} {v["vb"]}" fill="none">{body}</svg>\n'
