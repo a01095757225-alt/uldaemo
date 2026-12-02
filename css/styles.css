@@ -2599,9 +2599,7 @@ button:not(:disabled) {
 @media (hover: hover) and (pointer: fine) {
   /* 일반 액션 버튼 · 칩 · 알약 버튼: 호버 시 부드럽게 입체 상승 */
   button:not(:disabled):not(.tk-menu-row):not(.side-nav-btn):not(.dock-btn):not(.tk-room-back):not(.tk-room-top-btn):hover {
-    transform: translateY(-1.5px);
-    box-shadow: 0 6px 14px rgba(25, 31, 40, 0.08);
-    filter: brightness(1.015);
+    filter: brightness(0.97);
   }
 
   /* 포레스트 그린 메인 CTA 버튼: 브랜드 그린 입체 그림자 강조 */
@@ -2609,16 +2607,12 @@ button:not(:disabled) {
   .side-create-btn:not(:disabled):hover,
   .fab-create:not(:disabled):hover,
   .empty-state-btn:not(:disabled):hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(40, 125, 98, 0.28) !important;
-    filter: brightness(1.03);
+    filter: brightness(0.93);
   }
 
   /* 홈 피드 번개 카드: 마우스 호버 시 입체 부상 + 은은한 민트 테두리 */
   .tk-feed-grid > div:hover {
-    transform: translateY(-3px);
     border-color: #B8DFCE !important;
-    box-shadow: 0 10px 24px rgba(25, 31, 40, 0.07);
   }
 
   /* 리스트형 메뉴 행: 들뜨지 않고 부드러운 배경 하이라이트 */
@@ -2629,8 +2623,7 @@ button:not(:disabled) {
 
 /* 모든 버튼 클릭/터치 시 탄성 있게 꾹 눌리는 물리 피드백 */
 button:not(:disabled):not(.tk-menu-row):active {
-  transform: translateY(0.5px) scale(0.965) !important;
-  box-shadow: 0 2px 5px rgba(25, 31, 40, 0.06) !important;
+  transform: scale(0.97) !important;
 }
 .tk-menu-row:active {
   transform: scale(0.99) !important;
@@ -3463,8 +3456,12 @@ button, .btn, .cat-btn, .quick-chip, .tk-feed-item, .tk-menu-row, .dock-btn, .si
     transform: none !important;
     box-shadow: none !important;
     filter: none !important;
+    opacity: 0.65;
+  }
+  /* 아이콘형 닫기 버튼만 동그란 연회색 배경 */
+  button[aria-label*="닫기"]:not(:disabled):hover {
+    opacity: 1;
     background-color: rgba(25, 31, 40, 0.05) !important;
-    border-radius: 999px;
   }
 }
 button[style*="background:none"]:not(:disabled):active,
@@ -3473,9 +3470,8 @@ button[style*="background:transparent"]:not(:disabled):active,
 button[style*="background: transparent"]:not(:disabled):active,
 button.ghost-link:not(:disabled):active {
   box-shadow: none !important;
-  transform: scale(0.94) !important;
-  background-color: rgba(25, 31, 40, 0.08) !important;
-  border-radius: 999px;
+  transform: none !important;
+  opacity: 0.5;
 }
 /* 닫기·접기 버튼은 항상 동그랗게 */
 button[aria-label*="닫기"], button[aria-label="접기"], button[title="지우기"] {
@@ -5338,9 +5334,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
     transition: transform 160ms var(--ease-enter), border-color 160ms ease, box-shadow 160ms ease;
   }
   .v2-meetup-card:hover {
-    transform: translateY(-2px);
     border-color: #287D62 !important;
-    box-shadow: 0 8px 22px rgba(40, 125, 98, 0.10);
   }
   .btn:active,
   .cat-btn:active,
@@ -6410,3 +6404,12 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
   background: #EEF8F3; color: #287D62; font-size: var(--fs-xs); font-weight: 800; white-space: nowrap;
 }
 .cafe-card.is-live .cafe-meetup-btn { background: #287D62; color: #FFFFFF; }
+
+/* 글자형 버튼과 카드 전체가 버튼인 영역: 네모 그림자·떠오름 없이 색만 바뀜 */
+@media (hover: hover) and (pointer: fine) {
+  .cafe-more-btn:not(:disabled):hover { filter: none !important; color: #287D62; }
+  .cafe-card-head:not(:disabled):hover { filter: none !important; }
+  .cafe-card:not(.is-live):hover { border-color: #C5E6D6; }
+}
+.cafe-more-btn:not(:disabled):active,
+.cafe-card-head:not(:disabled):active { transform: none !important; opacity: 0.7; }
