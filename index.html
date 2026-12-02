@@ -9591,9 +9591,23 @@
       if (!navigator.geolocation) return showToast("이 브라우저에서는 GPS를 지원하지 않습니다.");
       showToast("실제 GPS 위치를 확인하는 중입니다...");
       navigator.geolocation.getCurrentPosition(pos => {
-        state.my_lat = pos.coords.latitude;
-        state.my_lng = pos.coords.longitude;
-        showToast("현위치가 지도에 반영되었어요.");
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        state.gps_consent = true;
+        const inCampus = (lat >= 35.5375 && lat <= 35.5525 && lng >= 129.2465 && lng <= 129.2675);
+        if (inCampus) {
+          state.my_lat = lat;
+          state.my_lng = lng;
+          state.gps_outside_campus = false;
+          showToast("📍 현위치가 캠퍼스 지도에 반영되었어요.");
+        } else {
+          const fallbackName = state.my_building || "제2학생회관(22호관)";
+          const c = getBuildingCoords(fallbackName);
+          state.my_lat = c[0];
+          state.my_lng = c[1];
+          state.gps_outside_campus = true;
+          showToast(`현재 울산대 캠퍼스 밖이라 ${fallbackName} 기준으로 표시했어요. 핀을 드래그해 옮길 수 있어요.`);
+        }
         render();
       }, () => {
         showToast("위치 권한이 거부되어 선택한 호관 기준으로 표시합니다.");
@@ -9621,23 +9635,24 @@
 
       if (state.gps_consent) {
         const radarHtml = `
-          <div style="position:relative; width:14px; height:14px;">
-            <div class="radar-pulse-ring"></div>
-            <div class="radar-pulse-center"></div>
+          <div style="position:relative; width:20px; height:20px; display:flex; align-items:center; justify-content:center;">
+            <div class="radar-pulse-ring" style="width:20px; height:20px;"></div>
+            <div class="radar-pulse-center" style="width:14px; height:14px; border:2.5px solid #FFFFFF; background:#287D62; box-shadow:0 2px 8px rgba(40,125,98,0.45);"></div>
           </div>
         `;
         const myIcon = L.divIcon({
           html: radarHtml,
           className: "custom-radar-icon",
-          iconSize: [14, 14],
-          iconAnchor: [7, 7]
+          iconSize: [20, 20],
+          iconAnchor: [10, 10]
         });
-        const myMarker = L.marker([state.my_lat, state.my_lng], { icon: myIcon, draggable: true }).addTo(map)
-          .bindPopup("<div style='font-size:var(--fs-xs); font-weight:600; color:var(--text-primary);'><b>내 기준 위치 (건물 단위)</b><br><span style='color:var(--text-secondary);'>핀을 드래그하여 기준 위치를 옮길 수 있어요.</span></div>");
+        const myMarker = L.marker([state.my_lat, state.my_lng], { icon: myIcon, draggable: true, zIndexOffset: 1000 }).addTo(map)
+          .bindPopup(`<div style='font-size:var(--fs-xs); font-weight:600; color:var(--text-primary);'><b>${state.gps_outside_campus ? '기준 호관 위치 (캠퍼스 밖 접속)' : '내 현재 위치 (건물 단위)'}</b><br><span style='color:var(--text-secondary);'>핀을 드래그하여 기준 위치를 옮길 수 있어요.</span></div>`);
         myMarker.on("dragend", function(e) {
           const pos = e.target.getLatLng();
           state.my_lat = pos.lat;
           state.my_lng = pos.lng;
+          state.gps_outside_campus = false;
         });
       }
 
