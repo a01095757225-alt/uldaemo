@@ -6732,8 +6732,28 @@
     function setCreateStyleChip(styleVal, btnEl) {
       const inp = document.getElementById("c_style");
       if (inp) inp.value = styleVal;
+      const mode = document.getElementById("c_style_mode");
+      if (mode) mode.value = "preset";
+      const wrap = document.getElementById("c_style_custom_wrap");
+      if (wrap) wrap.style.display = "none";
       document.querySelectorAll(".create-style-chip").forEach(el => el.classList.remove("is-on"));
       if (btnEl) btnEl.classList.add("is-on");
+      if (typeof updateCreatePreview === "function") updateCreatePreview();
+    }
+
+    // '직접 입력' 칩: 입력칸을 열고, 적어 둔 내용이 있으면 그 값을 분위기로 사용한다
+    function setCreateStyleCustom(btnEl) {
+      const customEl = document.getElementById("c_style_custom");
+      const inp = document.getElementById("c_style");
+      const mode = document.getElementById("c_style_mode");
+      const wrap = document.getElementById("c_style_custom_wrap");
+      if (mode) mode.value = "custom";
+      if (wrap) wrap.style.display = "block";
+      if (inp) inp.value = customEl ? customEl.value.trim() : "";
+      document.querySelectorAll(".create-style-chip").forEach(el => el.classList.remove("is-on"));
+      if (btnEl) btnEl.classList.add("is-on");
+      if (customEl) customEl.focus();
+      if (typeof updateCreatePreview === "function") updateCreatePreview();
     }
 
     function setCreateCat(cat) {
@@ -6776,7 +6796,7 @@
         step: Number(wiz.getAttribute("data-step") || 1),
         cat: val("c_cat"), catCustom: val("c_cat_custom"), title: val("c_title"),
         date: val("c_date"), time: val("c_time"), loc: val("c_loc"),
-        max: val("c_max"), style: val("c_style"),
+        max: val("c_max"), style: val("c_style"), styleCustomOn: val("c_style_mode") === "custom",
         boost: chk("c_use_boost"), official: chk("c_official")
       };
     }
@@ -6802,6 +6822,9 @@
       const curMax = Math.min(10, Math.max(2, parseInt((draft && draft.max) || "3", 10) || 3));
       const styles = ["간단한 스몰토크 환영", "가볍게 밥만", "조용히 각자 할일", "텐션 높게 놀아요", "편하게 수다 떨어요"];
       const curStyle = (draft && draft.style) || styles[0];
+      // 프리셋에 없는 값(초안에서 복원된 직접 입력 포함)은 '직접 입력' 모드로 연다
+      const isCustomStyle = Boolean(draft && draft.styleCustomOn) || !styles.includes(curStyle);
+      const customStyleText = isCustomStyle && !styles.includes(curStyle) ? curStyle : "";
       const meta = CREATE_STEP_META[step - 1];
       const closeJs = "state.active_modal=null; state.prefill_title=''; state.prefill_loc=''; render();";
       setTimeout(updateCreatePreview, 0);
@@ -6941,9 +6964,14 @@
 
                   <div class="cw-label">모임 분위기</div>
                   <div class="cw-style-row">
-                    ${styles.map(st => `<button type="button" class="quick-chip create-style-chip cw-style-chip ${st === curStyle ? 'is-on' : ''}" onclick="setCreateStyleChip('${st}', this)">${st}</button>`).join("")}
+                    ${styles.map(st => `<button type="button" class="quick-chip create-style-chip cw-style-chip ${(!isCustomStyle && st === curStyle) ? 'is-on' : ''}" onclick="setCreateStyleChip('${st}', this)">${st}</button>`).join("")}
+                    <button type="button" id="c_style_custom_btn" class="quick-chip create-style-chip cw-style-chip ${isCustomStyle ? 'is-on' : ''}" onclick="setCreateStyleCustom(this)">✏️ 직접 입력</button>
                   </div>
-                  <input id="c_style" type="hidden" value="${escHtml(curStyle)}" />
+                  <div id="c_style_custom_wrap" style="display:${isCustomStyle ? 'block' : 'none'}; margin-top:10px;">
+                    <input id="c_style_custom" class="input cw-input" maxlength="40" value="${escHtml(customStyleText)}" placeholder="원하는 분위기를 적어주세요 (예: 보드게임 하면서 놀아요)" oninput="document.getElementById('c_style').value = this.value.trim(); updateCreatePreview();" />
+                  </div>
+                  <input id="c_style" type="hidden" value="${escHtml(isCustomStyle ? customStyleText : curStyle)}" />
+                  <input id="c_style_mode" type="hidden" value="${isCustomStyle ? 'custom' : 'preset'}" />
 
                   ${boostCnt > 0 ? `
                     <label class="cw-option">
@@ -7174,6 +7202,8 @@
           return showToast("현재 시각 이후로만 모임 시간을 설정할 수 있어요.");
         }
       }
+      const styleModeEl = document.getElementById("c_style_mode");
+      if (styleModeEl && styleModeEl.value === "custom" && !style) return showToast("모임 분위기를 직접 입력해 주세요.");
       if (!category || !location || !style) return showToast("카테고리, 장소, 성향 태그를 모두 입력해주세요.");
 
       const myTier = getTierByTemp(resolveUserTempForTier(state.user_id));

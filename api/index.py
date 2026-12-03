@@ -2292,7 +2292,10 @@ class handler(BaseHTTPRequestHandler):
             location = str(data.get("location") or "").strip()[:60]
             meet_date = str(data.get("meet_date") or "").strip()
             meet_time = str(data.get("meet_time") or "").strip()
-            style = str(data.get("meeting_style") or "").strip()[:40]
+            style = _strip_html_tags(str(data.get("meeting_style") or "")).strip()[:40]
+            if style and _contains_contact_info(style):
+                self._send_json(400, {"ok": False, "message": "모임 분위기에는 연락처를 적을 수 없어요."})
+                return
             try:
                 max_p = int(data.get("max_participants") or 3)
             except Exception:
