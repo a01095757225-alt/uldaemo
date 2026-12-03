@@ -383,6 +383,8 @@ TEMP_REVIEW_GAIN = 0.5       # 실제 만남이 확인된 좋은 후기 1건
 TEMP_PAIR_COOLDOWN_DAYS = 7  # 같은 평가자 → 같은 상대는 7일에 한 번만 반영
 TEMP_DAILY_GIVE_CAP = 3      # 평가자 1명이 하루(KST)에 온도를 올려줄 수 있는 횟수
 TEMP_REPORT_PENALTY = 3.0
+ROULETTE_TEMP_GAIN = 0.1     # 룰렛 온도 칸 보상
+ROULETTE_TEMP_WEEK_CAP = 0.3 # 룰렛으로 오를 수 있는 온도: 1인당 7일 0.3°C
 TEMP_LOG_KEEP = 3000
 
 
@@ -3251,14 +3253,23 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "message": "보유한 룰렛 티켓이 없습니다."})
                 return
             actor["coffee_tickets"] = int(actor.get("coffee_tickets") or 0) - 1
-            win_idx = random.randint(0, 5)
+            # 칸별 당첨 가중치(합 100): 온도 칸은 희귀(6%), 티켓 환급 기대값은 1장 미만
+            now_ms_r = int(time.time() * 1000)
+            week_ago_r = now_ms_r - 7 * 24 * 3600 * 1000
+            temp_week = sum(
+                float(lg.get("delta") or 0) for lg in (db_obj.get("temp_logs") or [])
+                if isinstance(lg, dict) and lg.get("kind") == "roulette" and str(lg.get("uid")) == actor_id and int(lg.get("ts") or 0) >= week_ago_r
+            )
+            weights = [22, 20, 6, 8, 14, 30]
+            if temp_week >= ROULETTE_TEMP_WEEK_CAP - 1e-9 or _temp_of(actor) >= TEMP_CAP:
+                weights[2] = 0  # 주간 상한 도달 또는 42°C 도달 시 온도 칸은 제외하고 다시 추첨
+            win_idx = random.choices(range(6), weights=weights, k=1)[0]
             if win_idx == 0:
                 actor["boost_coupons"] = int(actor.get("boost_coupons") or 0) + 1
             elif win_idx == 1:
                 actor["extra_post_coupons"] = int(actor.get("extra_post_coupons") or 0) + 1
             elif win_idx == 2:
-                # 2026-12-03: 룰렛 온도 보상 폐지 → 추가 개설권으로 대체
-                actor["extra_post_coupons"] = int(actor.get("extra_post_coupons") or 0) + 1
+                _change_temp(db_obj, actor_id, ROULETTE_TEMP_GAIN, "룰렛 보너스", 0, "roulette")
             elif win_idx == 3:
                 actor["coffee_tickets"] = int(actor.get("coffee_tickets") or 0) + 2
             elif win_idx == 4:
