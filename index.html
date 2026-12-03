@@ -1922,7 +1922,7 @@
             <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">1. 건물 단위 도보 거리 안내</div>
             <div>• 지도 탭 위치 사용 동의 시 기기 내에서 울산대 지정 호관까지의 예상 도보 시간만 일시 계산해 표시합니다.</div>
             <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">2. 약속 장소 반경 도착 인증</div>
-            <div>• 대화방 <code>[도착했어요]</code> 클릭 시 약속 건물 반경 220m 이내 도달 여부(<code>true/false</code>)만 확인하여 허위 노쇼 신고로부터 이용자를 보호합니다.</div>
+            <div>• 대화방 <code>[도착했어요]</code> 클릭 시 약속 건물 반경 100m 이내 도달 여부(<code>true/false</code>)만 확인하여 허위 노쇼 신고로부터 이용자를 보호합니다.</div>
           </div>
         `;
       }
@@ -10394,7 +10394,7 @@
       return (DB.messages || []).some(m => Number(m.post_id) === pid && String(m.sender_id) === myId && !m.deleted_all && String(m.text || "").includes("도착했어요"));
     }
 
-    const ARRIVAL_RADIUS_M = 220;
+    const ARRIVAL_RADIUS_M = 100; // 약속 건물 중심 기준 현장 도착 인증 반경(m). 판정은 기기에서만 하고 서버에는 true/false만 보냄
 
     // 도착 인증: 현재 위치가 약속 장소 반경 안일 때만 "도착했어요" 메시지를 보낸다.
     // (사생활 보호: 실제 좌표는 서버로 보내지 않고 반경 내 여부만 기록)
@@ -10421,7 +10421,7 @@
           }
           const distM = calcDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetCoords[0], targetCoords[1]);
           if (distM > ARRIVAL_RADIUS_M) {
-            showToast(`아직 약속 장소(${post.location})와 떨어져 있어요. 근처에 도착하면 눌러주세요.`);
+            showToast(`약속 장소에서 너무 멀어요 (${post.location} 반경 ${ARRIVAL_RADIUS_M}m 이내에서 다시 눌러 주세요)`);
             callApiAction("checkin_arrival", { post_id: pid, gps_verified: false }).catch(() => {});
             return;
           }
