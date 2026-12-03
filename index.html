@@ -1361,11 +1361,11 @@
               ${renderV3BackBtn("closeReviewModal()", "만남 후기 닫기")}
               <div style="min-width:0;">
                 <h1 style="margin:0; font-size:var(--fs-xl); font-weight:800; color:var(--text-primary); letter-spacing:-0.02em;">만남 후기 보내기</h1>
-                <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">따뜻한 후기는 상대방(+0.5°C)과 나(+0.2°C)의 매너온도를 올려줘요</div>
+                <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">둘 다 도착 인증한 만남이면 상대 +0.5°C, 나는 룰렛 티켓 +1장</div>
               </div>
             </div>
             <span style="background:#EEF8F3; color:#287D62; font-size:var(--fs-xs); font-weight:800; padding:5px 12px; border-radius:var(--radius-chip); flex-shrink:0;">
-              🌡️ 매너 칭찬 +0.5°C
+              🌡️ 매너 후기
             </span>
           </div>
 
@@ -1469,7 +1469,7 @@
               <div style="display:flex; gap:10px;">
                 <button type="button" onclick="closeReviewModal()" style="height:48px; padding:0 20px; border-radius:var(--radius-card); border:none; background:#F7F9F8; color:var(--text-secondary); font-size:var(--fs-md); font-weight:700; cursor:pointer;">나중에 쓰기</button>
                 <button type="button" onclick="submitDetailedMannerReview(${post.id}, '${escHtml(evalTargetId)}')" style="flex:1; height:48px; border-radius:var(--radius-card); border:none; background:#287D62; color:#FFFFFF; font-size:var(--fs-lg); font-weight:800; cursor:pointer;">
-                  ${isNoneSel ? '후기 없이 완료하기' : '매너 후기 보내기 (+0.5°C)'}
+                  ${isNoneSel ? '후기 없이 완료하기' : '매너 후기 보내기'}
                 </button>
               </div>
             `}
@@ -1534,7 +1534,14 @@
         }
       }
       if (!isNone) fireConfetti();
-      showToast(isNone ? "후기 없이 모임을 깔끔하게 마무리했어요." : "매너 후기를 보냈어요! (상대방 +0.5°C, 내 온도 +0.2°C)");
+      const tempMsgByReason = {
+        no_arrival: "매너 후기를 보냈어요! 두 분 모두 도착 인증한 만남이 아니라 온도에는 반영되지 않아요.",
+        pair_cooldown: "매너 후기를 보냈어요! 같은 학우에게는 7일에 한 번만 온도가 반영돼요.",
+        daily_cap: "매너 후기를 보냈어요! 오늘 온도 반영 한도(3회)를 다 써서 온도에는 반영되지 않아요."
+      };
+      showToast(isNone ? "후기 없이 모임을 깔끔하게 마무리했어요."
+        : (res.temp_applied ? "매너 후기를 보냈어요! 상대 온도 +0.5°C, 내 룰렛 티켓 +1장 🎟️"
+          : (tempMsgByReason[res.temp_reason] || "매너 후기를 보냈어요!")));
       render();
     }
 
@@ -8519,7 +8526,7 @@
     const REWARD_WHEEL_ITEMS = [
       { label: "상단부스트+1", short: "번개부스트", full: "⚡ 내 번개 상단 부스트권 +1개 당첨! (홈 피드 상단 강조)", desc: "내가 만든 번개를 홈 피드 최상단에 강조 노출해요", type: "boost", val: 1 },
       { label: "추가개설+1", short: "추가개설권", full: "➕ 일일 번개 추가 개설권 +1회 당첨!", desc: "오늘 하루 티어 개설 한도를 +1회 늘려줘요", type: "extra_post", val: 1 },
-      { label: "매너+0.1°C", short: "온도+0.1°", full: "🌡️ 성실 활동 보너스 매너온도 +0.1°C 상승!", desc: "다음 티어 승급을 앞당겨주는 활동 보너스예요", type: "temp", val: 0.1 },
+      { label: "개설권+1", short: "개설권+1", full: "➕ 번개 추가 개설권 +1회 당첨!", desc: "오늘 하루 티어 개설 한도를 +1회 늘려줘요", type: "extra_post", val: 1 },
       { label: "티켓+2장", short: "룰렛티켓+2", full: "🎟️ 행운의 룰렛 티켓 +2장 당첨!", desc: "부스트권·개설권 룰렛을 2번 더 돌릴 수 있어요", type: "ticket", val: 2 },
       { label: "부스트+티켓", short: "부스트+1개", full: "⚡ 내 번개 상단 부스트권 +1개 추가 당첨!", desc: "내가 만든 번개를 홈 피드 상단에 강조 노출할 수 있어요", type: "boost_score", val: 1, score: 10 },
       { label: "티켓+1(한번더)", short: "한번더+1", full: "🎟️ 보너스 티켓 +1장 (무료로 한 번 더 돌리기!)", desc: "티켓 소모 없이 한 번 더 돌릴 수 있어요", type: "ticket", val: 1 }
@@ -8732,23 +8739,31 @@
     let _currentWheelDeg = 0;
     let _rouletteRafId = null;
 
-    function spinRouletteWheel() {
+    async function spinRouletteWheel() {
       if (_isSpinningRoulette) return;
       const mode = state.roulette_mode || "menu";
       const u = DB.users[state.user_id];
       if (!u) return;
 
       const st = getUserStatsAndBadges(state.user_id);
+      const items = mode === "reward" ? REWARD_WHEEL_ITEMS : getActiveMenuItems();
+      let winIdx;
       if (mode === "reward") {
         const curTickets = (u.coffee_tickets !== undefined) ? u.coffee_tickets : st.coffeeTickets;
         if (curTickets <= 0) {
           return showToast("보유한 돌림판 티켓이 없어요! 위 출석체크를 누르거나 번개에 참여해 티켓을 받아보세요.");
         }
-        u.coffee_tickets = Math.max(0, curTickets - 1);
+        // 보상 결과는 서버가 정하고 서버에 저장한다 (화면은 결과 칸으로 돌기만 함)
+        _isSpinningRoulette = true;
+        const res = await callApiAction("spin_reward_roulette", {});
+        _isSpinningRoulette = false;
+        if (!res.ok || typeof res.win_idx !== "number") {
+          return showToast(res.message || "룰렛을 돌리지 못했어요. 잠시 후 다시 시도해 주세요.");
+        }
+        winIdx = Math.max(0, Math.min(items.length - 1, res.win_idx));
+      } else {
+        winIdx = Math.floor(Math.random() * items.length);
       }
-
-      const items = mode === "reward" ? REWARD_WHEEL_ITEMS : getActiveMenuItems();
-      const winIdx = Math.floor(Math.random() * items.length);
       const sliceDeg = 360 / items.length;
       // 각 섹션의 중심 각도가 상단 핀(0도)에 오도록 회전 각도 계산
       const targetSectorCenter = winIdx * sliceDeg + (sliceDeg / 2);
@@ -8800,27 +8815,7 @@
 
         const won = items[winIdx];
         if (mode === "reward") {
-          if (won.type === "boost") {
-            u.boost_coupons = (u.boost_coupons || 0) + won.val;
-            u.bonus_score = (u.bonus_score || 0) + 5;
-          } else if (won.type === "extra_post") {
-            u.extra_post_coupons = (u.extra_post_coupons || 0) + won.val;
-            u.bonus_score = (u.bonus_score || 0) + 5;
-          } else if (won.type === "temp") {
-            const weekKey = "uldaemo_roulette_temp_" + state.user_id;
-            const gainedSoFar = parseFloat(localStorage.getItem(weekKey) || "0");
-            if (gainedSoFar < 0.3) {
-              u.manner_temp = Math.min(60, Math.round(((u.manner_temp || 36.5) + 0.1) * 10) / 10);
-              localStorage.setItem(weekKey, String(+(gainedSoFar + 0.1).toFixed(1)));
-            }
-            u.bonus_score = (u.bonus_score || 0) + 10;
-          } else if (won.type === "boost_score") {
-            u.boost_coupons = (u.boost_coupons || 0) + won.val;
-            u.bonus_score = (u.bonus_score || 0) + (won.score || 10);
-          } else if (won.type === "ticket") {
-            u.coffee_tickets = (u.coffee_tickets || 0) + won.val;
-          }
-          u.updated_at = Date.now();
+          // 보상은 서버 응답 스냅샷에 이미 반영되어 있다
           state.last_roulette_result = won.full;
           state.last_roulette_desc = won.desc || "";
           showToast(`🎉 ${won.full}`);
@@ -11495,9 +11490,16 @@
             ${state.show_temp_guide ? `
               <div style="margin-top:10px; background:#F4F6F8; border-radius:var(--radius-btn); padding:12px 14px; font-size:var(--fs-xs); color:var(--text-secondary); line-height:1.55;">
                 <div style="font-weight:800; color:var(--text-primary); margin-bottom:4px;">매너온도 산정 기준 (36.5°C 시작)</div>
-                <div>• 좋은 만남 후기를 받으면 <b>+0.5°C</b> 상승해요</div>
-                <div>• 만남 후 따뜻한 후기를 남기면 내 온도도 <b>+0.2°C</b> 올라가요</div>
-                <div>• 노쇼·비매너 신고 접수 시 <b>-3.0°C</b> 차감 및 누적 3회 시 즉시 정지돼요</div>
+                <div>• 같은 번개에서 <b>두 사람 모두 '도착했어요' 현장 인증</b>을 한 뒤 좋은 후기를 받으면 <b>+0.5°C</b></div>
+                <div>• 같은 학우의 후기는 <b>7일에 한 번</b>, 한 사람이 올려줄 수 있는 온도는 <b>하루 3회</b>까지만 반영돼요</div>
+                <div>• 후기를 남긴 사람은 온도 대신 <b>리워드 룰렛 티켓 +1장</b>을 받아요</div>
+                <div>• 활동으로 오를 수 있는 최고 온도는 <b>42°C</b>예요</div>
+                <div>• 같은 번개 참여자의 노쇼·비매너 신고가 확정되면 <b>-3.0°C</b>, 신고 누적 3회 시 정지돼요</div>
+                <div>• 오래 활동하지 않아도 온도는 내려가지 않아요</div>
+                ${(Array.isArray(user && user.temp_history) && user.temp_history.length) ? `
+                  <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">최근 온도 변화</div>
+                  ${user.temp_history.slice(0, 8).map(h => `<div style="display:flex; justify-content:space-between; gap:8px;"><span>${escHtml(new Date(Number(h.ts) || 0).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }))} · ${escHtml(String(h.reason || ''))}</span><b style="color:${Number(h.delta) >= 0 ? '#287D62' : '#D64545'}; flex-shrink:0;">${Number(h.delta) >= 0 ? '+' : ''}${escHtml((Number(h.delta) || 0).toFixed(1))}°C</b></div>`).join('')}
+                ` : ''}
               </div>
             ` : ''}
 

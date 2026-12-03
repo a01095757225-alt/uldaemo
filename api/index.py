@@ -377,6 +377,77 @@ def _post_meet_passed(p: dict, now_kst) -> bool:
     return str(p.get("status") or "") in ("종료", "마감")
 
 
+# ---- 매너온도 정책 (2026-12-03 개편) ----
+TEMP_CAP = 42.0              # 활동으로 오를 수 있는 상한 (기존에 이미 높은 값은 깎지 않음)
+TEMP_REVIEW_GAIN = 0.5       # 실제 만남이 확인된 좋은 후기 1건
+TEMP_PAIR_COOLDOWN_DAYS = 7  # 같은 평가자 → 같은 상대는 7일에 한 번만 반영
+TEMP_DAILY_GIVE_CAP = 3      # 평가자 1명이 하루(KST)에 온도를 올려줄 수 있는 횟수
+TEMP_REPORT_PENALTY = 3.0
+TEMP_LOG_KEEP = 3000
+
+
+def _temp_of(u: dict) -> float:
+    try:
+        return float(u.get("manner_temp") if u.get("manner_temp") is not None else 36.5)
+    except Exception:
+        return 36.5
+
+
+def _log_temp_change(db_obj: dict, uid: str, before: float, after: float, reason: str, post_id: int = 0, kind: str = ""):
+    """매너온도 변화 기록. 최상위 temp_logs에만 저장하고 본인에게는 자기 기록만 내려준다."""
+    logs = db_obj.get("temp_logs")
+    if not isinstance(logs, list):
+        logs = []
+    logs.append({
+        "ts": int(time.time() * 1000),
+        "uid": str(uid),
+        "before": round(before, 1),
+        "after": round(after, 1),
+        "delta": round(after - before, 1),
+        "reason": str(reason)[:60],
+        "kind": str(kind)[:24],
+        "post_id": int(post_id or 0),
+    })
+    db_obj["temp_logs"] = logs[-TEMP_LOG_KEEP:]
+
+
+def _change_temp(db_obj: dict, uid: str, delta: float, reason: str, post_id: int = 0, kind: str = "") -> float:
+    """온도 변경 + 기록. 상승은 42°C 상한(이미 넘은 값은 그대로), 하락은 0°C 하한. 실제 변화량을 돌려준다."""
+    u = (db_obj.get("users") or {}).get(uid)
+    if not isinstance(u, dict) or not delta:
+        return 0.0
+    before = _temp_of(u)
+    if delta > 0:
+        if before >= TEMP_CAP:
+            return 0.0
+        after = min(TEMP_CAP, round(before + delta, 1))
+    else:
+        after = max(0.0, round(before + delta, 1))
+    if after == before:
+        return 0.0
+    u["manner_temp"] = after
+    u["updated_at"] = int(time.time() * 1000)
+    _log_temp_change(db_obj, uid, before, after, reason, post_id, kind)
+    return round(after - before, 1)
+
+
+def _post_member_ids(db_obj: dict, post_id: int) -> set:
+    post = next((p for p in (db_obj.get("posts") or []) if isinstance(p, dict) and int(p.get("id") or 0) == int(post_id or 0)), None)
+    if not post:
+        return set()
+    ids = {str(post.get("author_id") or "")}
+    for a in (db_obj.get("applications") or []):
+        if isinstance(a, dict) and int(a.get("post_id") or 0) == int(post_id) and a.get("status") == "승인됨":
+            ids.add(str(a.get("applicant_id") or ""))
+    ids.discard("")
+    return ids
+
+
+def _arrival_verified(db_obj: dict, post_id: int, uid: str) -> bool:
+    ci = ((db_obj.get("arrival_checkins") or {}).get(str(post_id)) or {}).get(str(uid))
+    return isinstance(ci, dict) and ci.get("verified") is True
+
+
 # 신뢰 지표용 후기 키워드 → 화면 라벨 (타인 프로필 시트에 막대로 보여줌)
 _PRAISE_LABELS = (
     ("시간 약속을 잘 지켜요", "약속 시간을 잘 지켜요"),
@@ -722,6 +793,11 @@ def _sanitize_db_for_viewer(db_obj: dict, viewer_id: str = "", is_admin: bool = 
             su["show_department"] = _profile_flag(u, "show_department", False)
             su.pop("pw_hash", None)
             su.pop("tt_scan_cache", None)  # 시간표 스캔 결과 캐시는 서버 내부용 (응답 크기 보호)
+            su["temp_history"] = [
+                {k: lg.get(k) for k in ("ts", "before", "after", "delta", "reason")}
+                for lg in (db_obj.get("temp_logs") or [])
+                if isinstance(lg, dict) and str(lg.get("uid")) == vid
+            ][-20:][::-1]
             _scan_left = _tt_scan_remaining_for(u, _is_admin_user(u))
             if _scan_left is not None:
                 su["tt_scan_remaining"] = _scan_left
@@ -2656,6 +2732,21 @@ class handler(BaseHTTPRequestHandler):
             if not target_id or target_id == actor_id or target_id not in (db_obj.get("users") or {}):
                 self._send_json(400, {"ok": False, "message": "평가 대상을 찾을 수 없습니다."})
                 return
+            # 후기 작성 자격: 실제 존재하는 번개 + 취소되지 않음 + 평가자·상대 모두 그 번개의 확정 멤버 + 약속 시각 이후
+            rv_post = next((p for p in (db_obj.get("posts") or []) if isinstance(p, dict) and int(p.get("id") or 0) == post_id), None)
+            if not rv_post:
+                self._send_json(404, {"ok": False, "message": "번개 모임을 찾을 수 없어요."})
+                return
+            if str(rv_post.get("status") or "") == "취소됨":
+                self._send_json(400, {"ok": False, "message": "취소된 번개에는 후기를 남길 수 없어요."})
+                return
+            rv_members = _post_member_ids(db_obj, post_id)
+            if actor_id not in rv_members or target_id not in rv_members:
+                self._send_json(403, {"ok": False, "message": "같은 번개에 함께 참여한 학우에게만 후기를 남길 수 있어요."})
+                return
+            if not _post_meet_passed(rv_post, _dt.datetime.now(_KST)):
+                self._send_json(400, {"ok": False, "message": "약속 시간이 지난 뒤에 후기를 남길 수 있어요."})
+                return
             reviews = db_obj.setdefault("reviews", [])
             if any(isinstance(r, dict) and int(r.get("post_id") or 0) == post_id and str(r.get("from_id")) == actor_id and str(r.get("to_id")) == target_id for r in reviews):
                 self._send_json(409, {"ok": False, "message": "이미 평가를 완료한 학우입니다."})
@@ -2667,7 +2758,32 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "message": "후기에는 연락처나 SNS 아이디를 적을 수 없습니다."})
                 return
             now_ms = int(time.time() * 1000)
-            reviews.append({
+            # 온도 반영 조건 판정 (후기 자체는 조건과 관계없이 저장)
+            temp_gain = 0.0
+            temp_reason = ""
+            if not is_none:
+                if not (_arrival_verified(db_obj, post_id, actor_id) and _arrival_verified(db_obj, post_id, target_id)):
+                    temp_reason = "no_arrival"
+                else:
+                    week_ago = now_ms - TEMP_PAIR_COOLDOWN_DAYS * 24 * 3600 * 1000
+                    today_kst = _dt.datetime.now(_KST).strftime("%Y-%m-%d")
+                    pair_recent = any(
+                        isinstance(r, dict) and r.get("temp_applied") and str(r.get("from_id")) == actor_id
+                        and str(r.get("to_id")) == target_id and int(r.get("id") or 0) >= week_ago
+                        for r in reviews
+                    )
+                    given_today = sum(
+                        1 for r in reviews
+                        if isinstance(r, dict) and r.get("temp_applied") and str(r.get("from_id")) == actor_id
+                        and _dt.datetime.fromtimestamp(int(r.get("id") or 0) / 1000, _KST).strftime("%Y-%m-%d") == today_kst
+                    )
+                    if pair_recent:
+                        temp_reason = "pair_cooldown"
+                    elif given_today >= TEMP_DAILY_GIVE_CAP:
+                        temp_reason = "daily_cap"
+                    else:
+                        temp_gain = TEMP_REVIEW_GAIN
+            review_row = {
                 "id": now_ms,
                 "post_id": post_id,
                 "from_id": actor_id,
@@ -2676,20 +2792,30 @@ class handler(BaseHTTPRequestHandler):
                 "detail": "" if is_none else detail,
                 "is_none": is_none,
                 "created_at": time.strftime("%Y-%m-%d"),
-            })
+                "temp_applied": False,
+            }
+            reviews.append(review_row)
+            outcome = {"temp_applied": False, "temp_reason": temp_reason, "reward": ""}
             if not is_none:
                 partner = db_obj["users"][target_id]
                 actor = db_obj["users"][actor_id]
-                partner["manner_temp"] = min(60.0, round(float(partner.get("manner_temp") or 36.5) + 0.5, 1))
                 kws = list(partner.get("keywords") or [])
                 if keyword and keyword not in kws:
                     kws.append(keyword)
                 partner["keywords"] = kws
                 partner["updated_at"] = now_ms
-                actor["manner_temp"] = min(60.0, round(float(actor.get("manner_temp") or 36.5) + 0.2, 1))
-                actor["updated_at"] = now_ms
-                _add_notif(db_obj, target_id, f"{actor.get('nickname') or '학우'}님이 [{keyword}] 매너 후기를 남겨 매너온도가 0.5°C 올랐어요", post_id)
-            _finish_mutation(db_obj, actor_id, is_adm)
+                applied = _change_temp(db_obj, target_id, temp_gain, f"만남 후기 [{keyword}]", post_id, "review") if temp_gain else 0.0
+                if temp_gain:
+                    # 평가자는 온도 대신 리워드 룰렛 티켓 +1 (상대가 이미 42°C여도 정상 평가였으므로 지급)
+                    review_row["temp_applied"] = True
+                    actor["coffee_tickets"] = int(actor.get("coffee_tickets") or 0) + 1
+                    actor["updated_at"] = now_ms
+                    outcome.update({"temp_applied": True, "temp_delta": applied, "reward": "ticket"})
+                if applied:
+                    _add_notif(db_obj, target_id, f"{actor.get('nickname') or '학우'}님이 [{keyword}] 매너 후기를 남겨 매너온도가 {applied}°C 올랐어요", post_id)
+                else:
+                    _add_notif(db_obj, target_id, f"{actor.get('nickname') or '학우'}님이 [{keyword}] 매너 후기를 남겼어요", post_id)
+            _finish_mutation(db_obj, actor_id, is_adm, extra=outcome)
             return
 
         if action == "checkin_arrival":
@@ -2793,6 +2919,8 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(409, {"ok": False, "message": "이미 동일한 건으로 신고가 접수되었어요."})
                 return
 
+            penalty_box = {"delta": 0.0}
+
             def _apply_penalty():
                 if actor_id not in rep_by:
                     rep_by.append(actor_id)
@@ -2800,7 +2928,12 @@ class handler(BaseHTTPRequestHandler):
                 target["report_count"] = len(rep_by)
                 if report_type == "noshow":
                     target["noshow_count"] = int(target.get("noshow_count") or 0) + 1
-                target["manner_temp"] = max(0.0, round(float(target.get("manner_temp") or 36.5) - 3.0, 1))
+                # 온도 감점은 같은 번개에 확정 참여한 학우끼리의 신고에만 적용 (광장·게시글 신고는 신고 누적만)
+                same_meet = bool(post_id) and {actor_id, target_id} <= _post_member_ids(db_obj, post_id)
+                penalty_applied = 0.0
+                if same_meet:
+                    penalty_applied = _change_temp(db_obj, target_id, -TEMP_REPORT_PENALTY, "노쇼 신고 확정" if report_type == "noshow" else "비매너 신고 확정", post_id, "report")
+                penalty_box["delta"] = penalty_applied
                 if target["report_count"] >= 3:
                     target["is_suspended"] = True
                 target["updated_at"] = now_ms
@@ -3040,7 +3173,7 @@ class handler(BaseHTTPRequestHandler):
                     "outcome": "ai_confirmed",
                     "report_count": target["report_count"],
                     "ai_reason": ai_reason,
-                    "message": f"증거 스냅샷 AI 판독 결과 위반({ai_reason})이 확인되어 즉시 반영되었어요 (-3.0°C).",
+                    "message": f"증거 스냅샷 AI 판독 결과 위반({ai_reason})이 확인되어 즉시 반영되었어요" + (f" ({penalty_box['delta']}°C)." if penalty_box["delta"] else " (같은 번개 참여자가 아니어서 온도 차감 없이 신고 누적만 반영)."),
                 })
                 return
 
@@ -3124,7 +3257,8 @@ class handler(BaseHTTPRequestHandler):
             elif win_idx == 1:
                 actor["extra_post_coupons"] = int(actor.get("extra_post_coupons") or 0) + 1
             elif win_idx == 2:
-                actor["manner_temp"] = min(60.0, round(float(actor.get("manner_temp") or 36.5) + 0.1, 1))
+                # 2026-12-03: 룰렛 온도 보상 폐지 → 추가 개설권으로 대체
+                actor["extra_post_coupons"] = int(actor.get("extra_post_coupons") or 0) + 1
             elif win_idx == 3:
                 actor["coffee_tickets"] = int(actor.get("coffee_tickets") or 0) + 2
             elif win_idx == 4:
