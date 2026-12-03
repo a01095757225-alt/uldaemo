@@ -9603,10 +9603,31 @@
       render();
     }
 
+    // 위치 조회 공통 헬퍼.
+    // - 첫 요청은 권한 팝업 응답 시간과 GPS 콜드스타트 때문에 시간 초과가 잦다(브라우저에 따라 팝업 대기 시간도 timeout에 포함).
+    //   시간 초과·위치 불가는 '거부'가 아니므로 정밀도를 낮춰 한 번 더 자동 재시도하고, 진짜 거부(code 1)만 거부로 안내한다.
+    // - 성공: onOk(pos) / 실패: onFail("denied" | "unavailable")
+    function getPositionWithRetry(onOk, onFail, opts) {
+      const o = Object.assign({ highAccuracyTimeout: 15000, fallbackTimeout: 10000, maxAgeMs: 0 }, opts || {});
+      const failWith = (err) => onFail(err && err.code === 1 ? "denied" : "unavailable");
+      navigator.geolocation.getCurrentPosition(
+        onOk,
+        (err) => {
+          if (err && err.code === 1) return failWith(err);
+          navigator.geolocation.getCurrentPosition(
+            onOk,
+            failWith,
+            { enableHighAccuracy: false, timeout: o.fallbackTimeout, maximumAge: Math.max(o.maxAgeMs, 60000) }
+          );
+        },
+        { enableHighAccuracy: true, timeout: o.highAccuracyTimeout, maximumAge: o.maxAgeMs }
+      );
+    }
+
     function requestRealGps() {
       if (!navigator.geolocation) return showToast("이 브라우저에서는 GPS를 지원하지 않습니다.");
       showToast("실제 GPS 위치를 확인하는 중입니다...");
-      navigator.geolocation.getCurrentPosition(pos => {
+      getPositionWithRetry(pos => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         state.gps_consent = true;
@@ -9625,9 +9646,11 @@
           showToast(`현재 울산대 캠퍼스 밖이라 ${fallbackName} 기준으로 표시했어요. 핀을 드래그해 옮길 수 있어요.`);
         }
         render();
-      }, () => {
-        showToast("위치 권한이 거부되어 선택한 호관 기준으로 표시합니다.");
-      }, { enableHighAccuracy: true, timeout: 7000 });
+      }, (reason) => {
+        showToast(reason === "denied"
+          ? "위치 권한이 꺼져 있어 선택한 호관 기준으로 표시해요. 브라우저 설정에서 위치를 허용해 주세요."
+          : "현재 위치를 가져오지 못했어요. 잠시 후 다시 눌러 주세요. (선택한 호관 기준으로 표시 중)");
+      }, { maxAgeMs: 30000 });
     }
 
     function initLeafletCampusMap() {
@@ -10358,9 +10381,14 @@
       state[`chat_arrival_checking_${pid}`] = true;
       showToast("📍 현재 위치를 확인하고 있어요...");
       const done = () => { state[`chat_arrival_checking_${pid}`] = false; };
-      navigator.geolocation.getCurrentPosition(
+      getPositionWithRetry(
         (pos) => {
           done();
+          // 재시도로 얻은 대략적 위치(오차가 큼)로는 반경 판정을 하지 않는다
+          if (pos.coords.accuracy && pos.coords.accuracy > 300) {
+            showToast("위치 정확도가 낮아요. 하늘이 보이는 곳이나 와이파이가 잘 잡히는 곳에서 다시 눌러주세요.");
+            return;
+          }
           const distM = calcDistanceMeters(pos.coords.latitude, pos.coords.longitude, targetCoords[0], targetCoords[1]);
           if (distM > ARRIVAL_RADIUS_M) {
             showToast(`아직 약속 장소(${post.location})와 떨어져 있어요. 근처에 도착하면 눌러주세요.`);
@@ -10374,11 +10402,13 @@
             if (r && r.ok) showToast("📍 약속 장소 현장 도착 인증이 완료되었어요 (허위 노쇼 신고 보호)");
           }).catch(() => {});
         },
-        () => {
+        (reason) => {
           done();
-          showToast("위치 권한을 허용해야 도착 인증을 할 수 있어요. 브라우저 설정에서 위치를 켜주세요.");
+          showToast(reason === "denied"
+            ? "위치 권한을 허용해야 도착 인증을 할 수 있어요. 브라우저 설정에서 위치를 켜주세요."
+            : "현재 위치를 가져오지 못했어요. 잠시 후 다시 눌러 주세요.");
         },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        { maxAgeMs: 0 }
       );
     }
 
