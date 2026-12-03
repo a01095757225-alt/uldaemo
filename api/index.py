@@ -383,6 +383,8 @@ TEMP_REVIEW_GAIN = 0.5       # 실제 만남이 확인된 좋은 후기 1건
 TEMP_PAIR_COOLDOWN_DAYS = 7  # 같은 평가자 → 같은 상대는 7일에 한 번만 반영
 TEMP_DAILY_GIVE_CAP = 3      # 평가자 1명이 하루(KST)에 온도를 올려줄 수 있는 횟수
 TEMP_REPORT_PENALTY = 3.0
+ATTEND_TEMP_DAYS = 14        # 연속 출석 14일마다
+ATTEND_TEMP_GAIN = 0.3       # 매너온도 +0.3°C (42°C 상한 적용)
 ROULETTE_TEMP_GAIN = 0.1     # 룰렛 온도 칸 보상
 ROULETTE_TEMP_WEEK_CAP = 0.3 # 룰렛으로 오를 수 있는 온도: 1인당 7일 0.3°C
 TEMP_LOG_KEEP = 3000
@@ -3232,16 +3234,26 @@ class handler(BaseHTTPRequestHandler):
             if not db_obj:
                 return
             actor = db_obj["users"][actor_id]
-            today = time.strftime("%Y-%m-%d")
+            _now_k = _dt.datetime.now(_KST)
+            today = _now_k.strftime("%Y-%m-%d")
+            yesterday = (_now_k - _dt.timedelta(days=1)).strftime("%Y-%m-%d")
             if actor.get("last_checkin") == today:
                 self._send_json(200, {"ok": True, "already": True, "db": _sanitize_db_for_viewer(db_obj, actor_id, is_adm)})
                 return
+            # 연속 출석(attend_streak): 어제 출석했으면 +1, 하루라도 건너뛰면 1부터 다시 시작
+            # (기존 streak_days는 누적값 그대로 유지해 기존 가입자 데이터와 충돌하지 않음)
+            prev_last = str(actor.get("last_checkin") or "")
+            prev_att = int(actor.get("attend_streak") or 0)
+            actor["attend_streak"] = (prev_att + 1) if (prev_last == yesterday and prev_att > 0) else 1
+            attend_temp = 0.0
+            if actor["attend_streak"] % ATTEND_TEMP_DAYS == 0:
+                attend_temp = _change_temp(db_obj, actor_id, ATTEND_TEMP_GAIN, f"{ATTEND_TEMP_DAYS}일 연속 출석", 0, "attendance")
             actor["last_checkin"] = today
             actor["streak_days"] = int(actor.get("streak_days") or 0) + 1
             actor["coffee_tickets"] = int(actor.get("coffee_tickets") or 0) + 1
             actor["bonus_score"] = int(actor.get("bonus_score") or 0) + 5
             actor["updated_at"] = int(time.time() * 1000)
-            _finish_mutation(db_obj, actor_id, is_adm, extra={"streak_days": actor["streak_days"], "tickets": actor["coffee_tickets"]})
+            _finish_mutation(db_obj, actor_id, is_adm, extra={"streak_days": actor["streak_days"], "tickets": actor["coffee_tickets"], "attend_streak": actor["attend_streak"], "attend_temp": attend_temp})
             return
 
         if action == "spin_reward_roulette":

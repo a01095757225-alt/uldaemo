@@ -863,7 +863,7 @@
     function getDbStateSignature() {
       try {
         return JSON.stringify({
-          u: Object.entries(DB.users || {}).map(([k, v]) => [k, v.nickname, v.manner_temp, v.report_count, Boolean(v.is_suspended), v.coffee_tickets, v.streak_days, v.boost_coupons, v.extra_post_coupons, (v.blocked_users || []).length]),
+          u: Object.entries(DB.users || {}).map(([k, v]) => [k, v.nickname, v.manner_temp, v.report_count, Boolean(v.is_suspended), v.coffee_tickets, v.streak_days, v.attend_streak, v.boost_coupons, v.extra_post_coupons, (v.blocked_users || []).length]),
           p: (DB.posts || []).map(p => [p.id, p.status, p.title, p.is_boosted, p.boosted_at]),
           a: (DB.applications || []).map(a => [a.id, a.status]),
           m: (DB.messages || []).map(m => [m.id, m.is_read, m.unread_count, m.text, m.reactions]),
@@ -1169,7 +1169,13 @@
       const streak = res.streak_days || ((DB.users[state.user_id] && DB.users[state.user_id].streak_days) || 1);
       state.just_stamped_day = Math.min(7, streak);
       setTimeout(() => { state.just_stamped_day = null; }, 900);
-      showToast(`출석체크 완료! (연속 ${streak}일째 · 룰렛 티켓 +1장)`);
+      const att = Number(res.attend_streak) || 1;
+      if (res.attend_temp) {
+        showToast(`🔥 ${att}일 연속 출석! 매너온도 +${res.attend_temp}°C · 룰렛 티켓 +1장`);
+      } else {
+        const left = 14 - (att % 14);
+        showToast(`출석체크 완료! (연속 ${att}일째 · 룰렛 티켓 +1장 · 온도 보너스까지 ${left}일)`);
+      }
       try { if (navigator && typeof navigator.vibrate === "function") navigator.vibrate([20, 35, 30]); } catch (e) {}
       fireConfetti();
       render();
@@ -11493,6 +11499,7 @@
                 <div>• 같은 번개에서 <b>두 사람 모두 '도착했어요' 현장 인증</b>을 한 뒤 좋은 후기를 받으면 <b>+0.5°C</b></div>
                 <div>• 같은 학우의 후기는 <b>7일에 한 번</b>, 한 사람이 올려줄 수 있는 온도는 <b>하루 3회</b>까지만 반영돼요</div>
                 <div>• 후기를 남긴 사람은 온도 대신 <b>리워드 룰렛 티켓 +1장</b>을 받아요</div>
+                <div>• <b>14일 연속 출석</b>하면 <b>+0.3°C</b> (하루라도 빠지면 처음부터, 현재 연속 ${Number(user && user.attend_streak) || 0}일)</div>
                 <div>• 룰렛 온도 칸(당첨 확률 6%)은 <b>+0.1°C</b>, 일주일에 최대 <b>+0.3°C</b>까지만 올라요</div>
                 <div>• 활동으로 오를 수 있는 최고 온도는 <b>42°C</b>예요</div>
                 <div>• 같은 번개 참여자의 노쇼·비매너 신고가 확정되면 <b>-3.0°C</b>, 신고 누적 3회 시 정지돼요</div>
