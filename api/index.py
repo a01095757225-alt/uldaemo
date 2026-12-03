@@ -3195,6 +3195,76 @@ class handler(BaseHTTPRequestHandler):
             _finish_mutation(db_obj, actor_id, is_adm)
             return
 
+        if action == "hide_past_posts":
+            # 지난 번개를 '내 기록'에서만 숨긴다. 번개·신청·후기·채팅 원본은 그대로 두어
+            # 다른 참여자의 기록과 매너온도 집계에 영향을 주지 않는다.
+            db_obj, actor_id, is_adm = _require_auth(allow_suspended=True)
+            if not db_obj:
+                return
+            actor = db_obj["users"][actor_id]
+            now_kst = _dt.datetime.now(_KST)
+            posts = [p for p in (db_obj.get("posts") or []) if isinstance(p, dict)]
+            apps = [a for a in (db_obj.get("applications") or []) if isinstance(a, dict)]
+            my_post_ids = set()
+            for p in posts:
+                try:
+                    pid = int(p.get("id"))
+                except Exception:
+                    continue
+                if str(p.get("author_id")) == actor_id:
+                    my_post_ids.add(pid)
+            for a in apps:
+                if str(a.get("applicant_id")) == actor_id and a.get("status") in ("승인됨", "나감", "거절됨", "대기중", "취소됨"):
+                    try:
+                        my_post_ids.add(int(a.get("post_id")))
+                    except Exception:
+                        pass
+            post_by_id = {}
+            for p in posts:
+                try:
+                    post_by_id[int(p.get("id"))] = p
+                except Exception:
+                    pass
+
+            def _is_past(p):
+                if str(p.get("status") or "모집중") != "모집중":
+                    return True
+                return _post_meet_passed(p, now_kst - _dt.timedelta(hours=1))
+
+            if data.get("all"):
+                targets = [pid for pid in my_post_ids if pid in post_by_id and _is_past(post_by_id[pid])]
+            else:
+                raw_ids = data.get("post_ids")
+                if not isinstance(raw_ids, list):
+                    self._send_json(400, {"ok": False, "message": "삭제할 번개를 선택해주세요."})
+                    return
+                targets = []
+                for x in raw_ids[:200]:
+                    try:
+                        pid = int(x)
+                    except Exception:
+                        continue
+                    p = post_by_id.get(pid)
+                    # 내가 만들었거나 참여한 번개 중 이미 지난(종료·마감·취소) 것만 숨길 수 있다
+                    if p is not None and pid in my_post_ids and _is_past(p):
+                        targets.append(pid)
+            if not targets:
+                self._send_json(400, {"ok": False, "message": "삭제할 수 있는 지난 번개가 없어요."})
+                return
+            hidden = []
+            for x in (actor.get("hidden_post_ids") or []):
+                try:
+                    hidden.append(int(x))
+                except Exception:
+                    pass
+            for pid in targets:
+                if pid not in hidden:
+                    hidden.append(pid)
+            actor["hidden_post_ids"] = hidden[-500:]
+            actor["updated_at"] = int(time.time() * 1000)
+            _finish_mutation(db_obj, actor_id, is_adm, extra={"hidden_count": len(targets)})
+            return
+
         if action == "mark_notifications_read":
             db_obj, actor_id, is_adm = _require_auth()
             if not db_obj:

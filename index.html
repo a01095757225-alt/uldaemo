@@ -11408,6 +11408,29 @@
       render();
     }
 
+    // ---- 지난 번개 기록 삭제 (내 기록 목록에서만 숨김; 번개·후기·다른 참여자 기록은 그대로) ----
+    function getHiddenPostIdSet() {
+      const me = DB.users && DB.users[state.user_id];
+      return new Set(((me && me.hidden_post_ids) || []).map(Number));
+    }
+
+    function confirmHidePastPosts(postIds, isAll) {
+      const n = isAll ? null : postIds.length;
+      openConfirmDialog({
+        title: isAll ? "지난 번개 기록 모두 삭제" : "이 번개 기록 삭제",
+        desc: "내 기록 목록에서만 사라져요. 함께한 학우의 기록과 받은 후기, 매너온도에는 영향이 없고 되돌릴 수 없어요.",
+        confirmText: "삭제",
+        cancelText: "돌아가기",
+        isDanger: true,
+        onConfirm: async () => {
+          const res = await callApiAction("hide_past_posts", isAll ? { all: true } : { post_ids: postIds });
+          if (!res || !res.ok) return showToast((res && res.message) || "삭제에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          showToast(isAll ? "지난 번개 기록을 모두 삭제했어요." : "번개 기록을 삭제했어요.");
+          render();
+        }
+      });
+    }
+
     function renderProfileTab(user) {
       const myStats = getUserStatsAndBadges(state.user_id);
       const rawTemp = (user && user.manner_temp !== undefined && user.manner_temp !== null && user.manner_temp !== "") ? myStats.userTemp : undefined;
@@ -11415,8 +11438,9 @@
       const sec = state.profile_sec || null;
       const myAllPosts = (DB.posts || []).filter(p => String(p.author_id) === String(state.user_id) && p.status !== "취소됨");
       const myPosts = myAllPosts.filter(p => !isPostExpired(p));
-      const myPastPosts = myAllPosts.filter(p => isPostExpired(p));
-      const myAppliedList = (DB.applications || []).filter(a => String(a.applicant_id) === String(state.user_id) && a.status !== "취소됨" && a.status !== "나감").map(a => {
+      const _hiddenIds = getHiddenPostIdSet();
+      const myPastPosts = myAllPosts.filter(p => isPostExpired(p) && !_hiddenIds.has(Number(p.id)));
+      const myAppliedList = (DB.applications || []).filter(a => String(a.applicant_id) === String(state.user_id) && a.status !== "취소됨" && a.status !== "나감" && !_hiddenIds.has(Number(a.post_id))).map(a => {
         const p = (DB.posts || []).find(post => Number(post.id) === Number(a.post_id));
         return p && p.status !== "취소됨" ? { app: a, post: p } : null;
       }).filter(Boolean);
@@ -11682,8 +11706,9 @@
       const myTier = getTierByTemp(rawTemp);
       const myAllPosts = (DB.posts || []).filter(p => String(p.author_id) === String(state.user_id) && p.status !== "취소됨");
       const myPosts = myAllPosts.filter(p => !isPostExpired(p));
-      const myPastPosts = myAllPosts.filter(p => isPostExpired(p));
-      const myAppliedList = (DB.applications || []).filter(a => String(a.applicant_id) === String(state.user_id) && a.status !== "취소됨" && a.status !== "나감").map(a => {
+      const _hiddenIds = getHiddenPostIdSet();
+      const myPastPosts = myAllPosts.filter(p => isPostExpired(p) && !_hiddenIds.has(Number(p.id)));
+      const myAppliedList = (DB.applications || []).filter(a => String(a.applicant_id) === String(state.user_id) && a.status !== "취소됨" && a.status !== "나감" && !_hiddenIds.has(Number(a.post_id))).map(a => {
         const p = (DB.posts || []).find(post => Number(post.id) === Number(a.post_id));
         return p && p.status !== "취소됨" ? { app: a, post: p } : null;
       }).filter(Boolean);
@@ -11696,10 +11721,15 @@
         const body = myAppliedList.length === 0
           ? renderEmptyStateBox('compass', '아직 신청한 번개가 없어요', '오늘 공강에 같이할 학우를 찾아봐요', '번개 보러 가기', "state.profile_sec=null; switchTab('홈')")
           : `<div style="display:flex; flex-direction:column; gap:4px;">
+              ${myAppliedList.some(item => isPostExpired(item.post)) ? `
+                <div style="display:flex; justify-content:flex-end;">
+                  <button type="button" onclick="confirmHidePastPosts([], true)" style="min-height:44px; padding:0 8px; border:none; background:transparent; color:#E53E3E; font-size:var(--fs-sm); font-weight:700; cursor:pointer;">지난 기록 모두 삭제</button>
+                </div>` : ""}
               ${myAppliedList.map(item => `
-                <div class="press-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 10px; border-radius:14px; background:#F7F9F8; cursor:pointer;" onclick="state.profile_sec=null; openDetailModal(${item.post.id})">
-                  <span style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(item.post.title)}</span>
+                <div class="press-row" style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:0 0 0 10px; border-radius:14px; background:#F7F9F8; cursor:pointer;" onclick="state.profile_sec=null; openDetailModal(${item.post.id})">
+                  <span style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; padding:12px 0;">${escHtml(item.post.title)}</span>
                   <span style="font-size:var(--fs-xs); color:#287D62; font-weight:800; flex-shrink:0;">${escHtml(item.app.status)} ›</span>
+                  ${isPostExpired(item.post) ? `<button type="button" aria-label="이 번개 기록 삭제" onclick="event.stopPropagation(); confirmHidePastPosts([${item.post.id}], false)" style="min-width:44px; min-height:44px; border:none; background:transparent; color:#8B95A1; font-size:var(--fs-xs); font-weight:700; cursor:pointer; flex-shrink:0;">삭제</button>` : `<span style="width:6px; flex-shrink:0;"></span>`}
                 </div>
               `).join("")}
             </div>`;
@@ -11720,11 +11750,15 @@
           ${myPastPosts.length > 0 ? `
             <details style="margin-top:14px; padding-top:12px; border-top:1px solid #EEF0EF;" ${myPosts.length === 0 ? 'open' : ''}>
               <summary style="font-size:var(--fs-sm); font-weight:700; color:var(--text-secondary); cursor:pointer;">지난 번개 ${myPastPosts.length}건 보기</summary>
-              <div style="display:flex; flex-direction:column; gap:4px; margin-top:8px;">
+              <div style="display:flex; justify-content:flex-end; margin-top:6px;">
+                <button type="button" onclick="confirmHidePastPosts([], true)" style="min-height:44px; padding:0 8px; border:none; background:transparent; color:#E53E3E; font-size:var(--fs-sm); font-weight:700; cursor:pointer;">지난 기록 모두 삭제</button>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:4px;">
                 ${myPastPosts.map(p => `
-                  <div class="press-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px; border-radius:12px; cursor:pointer;" onclick="state.profile_sec=null; openDetailModal(${p.id})">
-                    <span style="font-size:var(--fs-sm); color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(p.title)}</span>
+                  <div class="press-row" style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:0 0 0 10px; border-radius:12px; cursor:pointer;" onclick="state.profile_sec=null; openDetailModal(${p.id})">
+                    <span style="font-size:var(--fs-sm); color:var(--text-secondary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; padding:10px 0;">${escHtml(p.title)}</span>
                     <span style="font-size:var(--fs-xs); color:var(--text-secondary); flex-shrink:0;">종료 ›</span>
+                    <button type="button" aria-label="이 번개 기록 삭제" onclick="event.stopPropagation(); confirmHidePastPosts([${p.id}], false)" style="min-width:44px; min-height:44px; border:none; background:transparent; color:#8B95A1; font-size:var(--fs-xs); font-weight:700; cursor:pointer; flex-shrink:0;">삭제</button>
                   </div>
                 `).join("")}
               </div>
