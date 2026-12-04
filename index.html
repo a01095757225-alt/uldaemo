@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261203toastfix" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261204praise2" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -1739,14 +1739,21 @@
         ...m.badges.map(b => `<span class="ups-badge ${b === "노쇼 ZERO" ? "is-zero" : ""}">${b === "노쇼 ZERO" ? "✅ " : ""}${escHtml(b)}</span>`),
         ...(m.mbti ? [`<span class="ups-badge">${escHtml(m.mbti)}</span>`] : [])
       ].join("");
-      const maxPraise = Math.max(1, ...ps.praise.map(x => Number(x[1]) || 0));
-      const praiseRows = ps.praise_total > 0
-        ? ps.praise.map(([label, n]) => `
+      const praiseSorted = (ps.praise || []).filter(x => Number(x[1]) > 0).sort((x, y) => (Number(y[1]) || 0) - (Number(x[1]) || 0));
+      const maxPraise = Math.max(1, ...praiseSorted.map(x => Number(x[1]) || 0));
+      const praiseRow = ([label, n]) => `
             <div class="ups-bar-row">
               <div class="ups-bar-top"><span>${escHtml(label)}</span><b>${Number(n)}회</b></div>
               <div class="ups-bar"><i style="width:${Math.round((Number(n) / maxPraise) * 100)}%"></i></div>
-            </div>`).join("")
-        : `<div class="ups-empty">아직 받은 후기가 없어요. 첫 만남 후 후기가 쌓이면 여기에 보여요.</div>`;
+            </div>`;
+      // 칭찬 상위 2개는 접힘 밖에 바로 보여주고, 나머지만 접어 둔다
+      const hasPraise = ps.praise_total > 0 && praiseSorted.length > 0;
+      const praiseTopHtml = hasPraise ? praiseSorted.slice(0, 2).map(praiseRow).join("") : "";
+      const praiseRestHtml = praiseSorted.slice(2).map(praiseRow).join("");
+      const praiseSectionHtml = hasPraise
+        ? `<div class="ups-praise-top"><div class="ups-praise-title">함께한 사람들의 평가 · ${ps.praise_total}회</div>${praiseTopHtml}</div>`
+          + (praiseRestHtml ? renderUpsFold("praise", "평가 더 보기", praiseRestHtml, "ups-fold-flush") : "")
+        : `<div class="ups-praise-top"><div class="ups-praise-title">함께한 사람들의 평가</div><div class="ups-empty">아직 받은 후기가 없어요. 첫 만남 후 후기가 쌓이면 여기에 보여요.</div></div>`;
       return `
         <div class="ups-head">
           <span class="ups-av">${escHtml(m.avatar)}</span>
@@ -1762,7 +1769,7 @@
           ${isNew ? stat("신규 학우", "참여 5회부터 이행률 표시", "is-new") : stat(`${ps.reliability}%`, "약속 이행률")}
           ${stat(`${m.tier.displayTemp}°`, "매너온도")}
         </div>
-        ${o.compact ? "" : renderUpsFold("praise", `함께한 사람들의 평가${ps.praise_total > 0 ? ` · ${ps.praise_total}회` : ""}`, praiseRows)}
+        ${o.compact ? "" : praiseSectionHtml}
       `;
     }
 

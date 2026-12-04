@@ -6612,3 +6612,8 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible {
 .home-food-card { flex: 0 0 auto !important; width: 172px; scroll-snap-align: start; }
 .home-food-ic.is-tt { background: #EAF2FE; }
 .home-food-lbl.is-tt { color: #1F5FC4; }
+
+/* 프로필 평가: 상위 2개는 접힘 밖, 나머지는 접이식 */
+.ups-praise-top { margin-top: 14px; padding-top: 14px; border-top: 1px solid #F2F4F3; }
+.ups-praise-title { font-size: var(--fs-sm); font-weight: 800; color: var(--text-primary); margin-bottom: 12px; }
+.ups-fold.ups-fold-flush { margin-top: 0; border-top: none; }
