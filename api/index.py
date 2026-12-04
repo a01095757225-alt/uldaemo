@@ -383,6 +383,19 @@ TEMP_REVIEW_GAIN = 0.5       # 실제 만남이 확인된 좋은 후기 1건
 TEMP_PAIR_COOLDOWN_DAYS = 7  # 같은 평가자 → 같은 상대는 7일에 한 번만 반영
 TEMP_DAILY_GIVE_CAP = 3      # 평가자 1명이 하루(KST)에 온도를 올려줄 수 있는 횟수
 TEMP_REPORT_PENALTY = 3.0
+# 같은 평가자 → 같은 상대에게 이미 쓴 (후기없음 제외) 후기 수 n에 따른 온도 증가량. n>=3 이면 마지막 값.
+REVIEW_TEMP_DECAY = (0.5, 0.25, 0.1, 0.0)
+# 평가자 온도 보너스는 룰렛 티켓 정책으로 대체되어 0 (기록용 필드 actor_delta에만 남김)
+REVIEW_ACTOR_TEMP_DECAY = (0.0, 0.0, 0.0, 0.0)
+
+# 의심 후기 패턴 감지 임계값 (운영진 화면용, 자동 제재 없음)
+SUSPECT_SWAP_DAYS = 30           # 맞교환: 이 기간(일) 안에서
+SUSPECT_SWAP_MIN_REVIEWS = 3     # 서로 주고받은 후기 합계가 이 이상
+SUSPECT_SWAP_MIN_POSTS = 3       # 서로 다른 번개 수가 이 이상
+SUSPECT_SKEW_MIN_PRAISE = 5      # 편중: 받은 칭찬이 이 이상이고
+SUSPECT_SKEW_RATIO = 0.6         # 한 사람에게서 받은 비율이 이 이상
+SUSPECT_REPEAT_MIN_MEETS = 4     # 반복: 참여 번개가 이 이상이고
+SUSPECT_REPEAT_RATIO = 0.7       # 같은 상대와 함께한 비율이 이 이상
 ATTEND_TEMP_DAYS = 14        # 연속 출석 14일마다
 ATTEND_TEMP_GAIN = 0.3       # 매너온도 +0.3°C (42°C 상한 적용)
 ROULETTE_TEMP_GAIN = 0.1     # 룰렛 온도 칸 보상
@@ -405,9 +418,9 @@ def _log_temp_change(db_obj: dict, uid: str, before: float, after: float, reason
     logs.append({
         "ts": int(time.time() * 1000),
         "uid": str(uid),
-        "before": round(before, 1),
-        "after": round(after, 1),
-        "delta": round(after - before, 1),
+        "before": round(before, 2),
+        "after": round(after, 2),
+        "delta": round(after - before, 2),
         "reason": str(reason)[:60],
         "kind": str(kind)[:24],
         "post_id": int(post_id or 0),
@@ -424,15 +437,15 @@ def _change_temp(db_obj: dict, uid: str, delta: float, reason: str, post_id: int
     if delta > 0:
         if before >= TEMP_CAP:
             return 0.0
-        after = min(TEMP_CAP, round(before + delta, 1))
+        after = min(TEMP_CAP, round(before + delta, 2))
     else:
-        after = max(0.0, round(before + delta, 1))
+        after = max(0.0, round(before + delta, 2))
     if after == before:
         return 0.0
     u["manner_temp"] = after
     u["updated_at"] = int(time.time() * 1000)
     _log_temp_change(db_obj, uid, before, after, reason, post_id, kind)
-    return round(after - before, 1)
+    return round(after - before, 2)
 
 
 def _post_member_ids(db_obj: dict, post_id: int) -> set:
@@ -466,7 +479,9 @@ def _compute_public_stats(posts, apps, reviews, users, review_queue):
     """학우별 공개 행동 기록. 학번·후기 원문 없이 집계값만 만든다.
     meets: 약속 시각이 지난 번개에 실제 매칭돼 참여한 횟수 (취소된 번개·혼자 연 번개 제외)
     reliability: (참여 - 확정 노쇼) / 참여, 참여 5회 미만이면 None
-    praise: 후기 키워드별 받은 횟수 (후기없음 제외)"""
+    praise: 후기 키워드별 "서로 다른 작성자 수" (후기없음 제외, 같은 사람이 여러 번 줘도 1)
+    praise_givers: 후기를 쓴 서로 다른 작성자 수 / met_unique: 함께한 서로 다른 학우 수
+    praise_total: 호환용 전체 후기 건수 (UI는 praise_givers 사용). 누가 줬는지는 내려주지 않는다."""
     import datetime
     now_kst = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
     approved = {}
@@ -474,6 +489,7 @@ def _compute_public_stats(posts, apps, reviews, users, review_queue):
         if a.get("status") == "승인됨" and a.get("post_id") is not None:
             approved.setdefault(int(a.get("post_id")), []).append(str(a.get("applicant_id") or ""))
     meets = {}
+    met_with = {}
     for p in posts:
         pid = p.get("id")
         if pid is None or str(p.get("status") or "") == "취소됨":
@@ -481,18 +497,23 @@ def _compute_public_stats(posts, apps, reviews, users, review_queue):
         members = approved.get(int(pid)) or []
         if not members or not _post_meet_passed(p, now_kst):
             continue
-        for uid in {str(p.get("author_id") or ""), *members}:
-            if uid:
-                meets[uid] = meets.get(uid, 0) + 1
-    praise = {}
+        group = {u for u in {str(p.get("author_id") or ""), *members} if u}
+        for uid in group:
+            meets[uid] = meets.get(uid, 0) + 1
+            met_with.setdefault(uid, set()).update(group - {uid})
+    praise = {}          # uid -> {keyword: {작성자 집합}}
+    praise_total_raw = {}
+    praise_givers = {}   # uid -> {작성자 집합}
     for r in reviews:
         if r.get("is_none"):
             continue
         uid = str(r.get("to_id") or "")
         kw = str(r.get("keyword") or "")
+        giver = str(r.get("from_id") or "")
         if uid and kw and kw != "후기없음":
-            bucket = praise.setdefault(uid, {})
-            bucket[kw] = bucket.get(kw, 0) + 1
+            praise.setdefault(uid, {}).setdefault(kw, set()).add(giver)
+            praise_givers.setdefault(uid, set()).add(giver)
+            praise_total_raw[uid] = praise_total_raw.get(uid, 0) + 1
     queue_noshow = {}
     for q in review_queue or []:
         if isinstance(q, dict) and q.get("report_type") == "noshow" and q.get("status") in ("gps_confirmed", "confirmed"):
@@ -511,10 +532,144 @@ def _compute_public_stats(posts, apps, reviews, users, review_queue):
         bucket = praise.get(uid, {})
         out[uid] = {
             "meets": n_meets,
+            "met_unique": len(met_with.get(uid, ())),
             "reliability": reliability,
-            "praise_total": sum(bucket.values()),
-            "praise": [[label, bucket.get(kw, 0)] for kw, label in _PRAISE_LABELS],
+            "praise_total": praise_total_raw.get(uid, 0),
+            "praise_givers": len(praise_givers.get(uid, ())),
+            "praise": [[label, len(bucket.get(kw, ()))] for kw, label in _PRAISE_LABELS],
         }
+    return out
+
+
+def _review_ts_ms(r: dict) -> int:
+    """후기 작성 시각(ms). id가 ms 타임스탬프면 그것을, 아니면 created_at 날짜(KST 자정)를 쓴다."""
+    try:
+        rid = int(r.get("id") or 0)
+        if rid > 1700000000000:
+            return rid
+    except Exception:
+        pass
+    try:
+        d = _dt.datetime.strptime(str(r.get("created_at") or "")[:10], "%Y-%m-%d").replace(tzinfo=_KST)
+        return int(d.timestamp() * 1000)
+    except Exception:
+        return 0
+
+
+def _detect_suspicious_review_patterns(posts, apps, reviews, users):
+    """친구끼리 후기·번개를 돌려 온도를 올리는 의심 패턴 탐지 (운영진 전용 표시용, 자동 제재 없음).
+    1) swap: 두 학우가 최근 SUSPECT_SWAP_DAYS일 안에 서로 후기를 주고받음 (합계·서로 다른 번개 수 기준)
+    2) skew: 받은 칭찬 대부분이 한 사람에게서 옴
+    3) repeat: 참여한 번개 대부분을 같은 상대와 함께함
+    반환 항목은 학우를 _mask_uid 별칭과 닉네임으로만 표시하며 학번·이메일은 포함하지 않는다."""
+    users = users if isinstance(users, dict) else {}
+    now_ms = int(time.time() * 1000)
+    since_ms = now_ms - SUSPECT_SWAP_DAYS * 24 * 3600 * 1000
+
+    def _is_real(uid):
+        u = users.get(uid)
+        return isinstance(u, dict) and not u.get("is_test_account") and not _is_admin_user(u)
+
+    def _who(uid):
+        return {"alias": _mask_uid(uid), "nickname": str((users.get(uid) or {}).get("nickname") or "학우")}
+
+    valid = [r for r in (reviews or []) if isinstance(r, dict) and not r.get("is_none") and r.get("from_id") and r.get("to_id")]
+    out = []
+
+    # 1) 맞교환
+    pair_reviews = {}
+    for r in valid:
+        if _review_ts_ms(r) < since_ms:
+            continue
+        a, b = str(r["from_id"]), str(r["to_id"])
+        if a == b or not (_is_real(a) and _is_real(b)):
+            continue
+        key = tuple(sorted((a, b)))
+        pair_reviews.setdefault(key, []).append((a, b, r.get("post_id")))
+    for (a, b), items in pair_reviews.items():
+        dirs = {(x, y) for x, y, _ in items}
+        post_ids = {pid for _, _, pid in items if pid is not None}
+        if len(dirs) < 2 or len(items) < SUSPECT_SWAP_MIN_REVIEWS or len(post_ids) < SUSPECT_SWAP_MIN_POSTS:
+            continue
+        sev = "높음" if (len(items) >= SUSPECT_SWAP_MIN_REVIEWS * 2 or len(post_ids) >= SUSPECT_SWAP_MIN_POSTS + 2) else (
+            "중간" if len(items) > SUSPECT_SWAP_MIN_REVIEWS else "낮음")
+        out.append({
+            "type": "swap", "label": "맞교환 후기",
+            "users": [_who(a), _who(b)],
+            "evidence": {"reviews": len(items), "posts": len(post_ids), "days": SUSPECT_SWAP_DAYS},
+            "severity": sev,
+        })
+
+    # 2) 특정인 편중
+    received = {}
+    for r in valid:
+        to, frm = str(r["to_id"]), str(r["from_id"])
+        if to == frm or not _is_real(to):
+            continue
+        received.setdefault(to, {})
+        received[to][frm] = received[to].get(frm, 0) + 1
+    for to, givers in received.items():
+        total = sum(givers.values())
+        if total < SUSPECT_SKEW_MIN_PRAISE:
+            continue
+        top_giver, top_n = max(givers.items(), key=lambda kv: kv[1])
+        ratio = top_n / total
+        if ratio < SUSPECT_SKEW_RATIO:
+            continue
+        sev = "높음" if ratio >= 0.85 else ("중간" if ratio >= 0.72 else "낮음")
+        out.append({
+            "type": "skew", "label": "특정인 편중 칭찬",
+            "users": [_who(to), _who(top_giver)],
+            "evidence": {"praise_total": total, "from_top_giver": top_n, "ratio": round(ratio, 2)},
+            "severity": sev,
+        })
+
+    # 3) 같은 상대와 반복 참여
+    approved = {}
+    for a in (apps or []):
+        if isinstance(a, dict) and a.get("status") == "승인됨" and a.get("post_id") is not None:
+            approved.setdefault(int(a["post_id"]), set()).add(str(a.get("applicant_id") or ""))
+    meet_groups = []
+    for p in (posts or []):
+        if not isinstance(p, dict) or p.get("id") is None or str(p.get("status") or "") == "취소됨" or p.get("is_test_room"):
+            continue
+        members = approved.get(int(p["id"]))
+        if not members:
+            continue
+        meet_groups.append({u for u in (members | {str(p.get("author_id") or "")}) if u})
+    per_user_meets = {}
+    per_pair_meets = {}
+    for g in meet_groups:
+        for u in g:
+            per_user_meets[u] = per_user_meets.get(u, 0) + 1
+            for v in g:
+                if v != u:
+                    per_pair_meets[(u, v)] = per_pair_meets.get((u, v), 0) + 1
+    seen_repeat = set()
+    for u, n_meets in per_user_meets.items():
+        if n_meets < SUSPECT_REPEAT_MIN_MEETS or not _is_real(u):
+            continue
+        cands = [(v, c) for (x, v), c in per_pair_meets.items() if x == u and _is_real(v)]
+        if not cands:
+            continue
+        partner, c = max(cands, key=lambda kv: kv[1])
+        ratio = c / n_meets
+        if ratio < SUSPECT_REPEAT_RATIO:
+            continue
+        pair_key = tuple(sorted((u, partner)))
+        if pair_key in seen_repeat:
+            continue
+        seen_repeat.add(pair_key)
+        sev = "높음" if (ratio >= 0.9 and n_meets >= SUSPECT_REPEAT_MIN_MEETS + 2) else ("중간" if ratio >= 0.8 else "낮음")
+        out.append({
+            "type": "repeat", "label": "같은 상대와 반복 참여",
+            "users": [_who(u), _who(partner)],
+            "evidence": {"meets": n_meets, "with_same_partner": c, "ratio": round(ratio, 2)},
+            "severity": sev,
+        })
+
+    order = {"높음": 0, "중간": 1, "낮음": 2}
+    out.sort(key=lambda x: order.get(x["severity"], 3))
     return out
 
 
@@ -2769,7 +2924,8 @@ class handler(BaseHTTPRequestHandler):
             if actor_id not in rv_members or target_id not in rv_members:
                 self._send_json(403, {"ok": False, "message": "같은 번개에 함께 참여한 학우에게만 후기를 남길 수 있어요."})
                 return
-            if not _post_meet_passed(rv_post, _dt.datetime.now(_KST)):
+            # 관리자 테스트 채팅방(is_test_room)은 약속 시각이 2시간 뒤로 잡히므로 시간 검사만 면제
+            if not rv_post.get("is_test_room") and not _post_meet_passed(rv_post, _dt.datetime.now(_KST)):
                 self._send_json(400, {"ok": False, "message": "약속 시간이 지난 뒤에 후기를 남길 수 있어요."})
                 return
             reviews = db_obj.setdefault("reviews", [])
@@ -2786,6 +2942,7 @@ class handler(BaseHTTPRequestHandler):
             # 온도 반영 조건 판정 (후기 자체는 조건과 관계없이 저장)
             temp_gain = 0.0
             temp_reason = ""
+            decayed = False
             if not is_none:
                 if not (_arrival_verified(db_obj, post_id, actor_id) and _arrival_verified(db_obj, post_id, target_id)):
                     temp_reason = "no_arrival"
@@ -2807,7 +2964,15 @@ class handler(BaseHTTPRequestHandler):
                     elif given_today >= TEMP_DAILY_GIVE_CAP:
                         temp_reason = "daily_cap"
                     else:
-                        temp_gain = TEMP_REVIEW_GAIN
+                        # 같은 상대에게 (번개와 무관하게 전체 기간) 이미 쓴 후기 수에 따라 증가량 감쇠
+                        prior_n = sum(
+                            1 for r in reviews
+                            if isinstance(r, dict) and str(r.get("from_id")) == actor_id and str(r.get("to_id")) == target_id and not r.get("is_none")
+                        )
+                        temp_gain = REVIEW_TEMP_DECAY[min(prior_n, len(REVIEW_TEMP_DECAY) - 1)]
+                        decayed = prior_n > 0
+                        if temp_gain <= 0:
+                            temp_reason = "pair_decay"
             review_row = {
                 "id": now_ms,
                 "post_id": post_id,
@@ -2818,9 +2983,11 @@ class handler(BaseHTTPRequestHandler):
                 "is_none": is_none,
                 "created_at": time.strftime("%Y-%m-%d"),
                 "temp_applied": False,
+                "temp_delta": 0.0,
+                "actor_delta": 0.0,
             }
             reviews.append(review_row)
-            outcome = {"temp_applied": False, "temp_reason": temp_reason, "reward": ""}
+            outcome = {"temp_applied": False, "temp_reason": temp_reason, "reward": "", "partner_delta": 0.0, "actor_delta": 0.0, "decayed": decayed}
             if not is_none:
                 partner = db_obj["users"][target_id]
                 actor = db_obj["users"][actor_id]
@@ -2830,12 +2997,13 @@ class handler(BaseHTTPRequestHandler):
                 partner["keywords"] = kws
                 partner["updated_at"] = now_ms
                 applied = _change_temp(db_obj, target_id, temp_gain, f"만남 후기 [{keyword}]", post_id, "review") if temp_gain else 0.0
-                if temp_gain:
+                review_row["temp_delta"] = applied
+                if temp_gain > 0:
                     # 평가자는 온도 대신 리워드 룰렛 티켓 +1 (상대가 이미 42°C여도 정상 평가였으므로 지급)
                     review_row["temp_applied"] = True
                     actor["coffee_tickets"] = int(actor.get("coffee_tickets") or 0) + 1
                     actor["updated_at"] = now_ms
-                    outcome.update({"temp_applied": True, "temp_delta": applied, "reward": "ticket"})
+                    outcome.update({"temp_applied": True, "temp_delta": applied, "partner_delta": applied, "reward": "ticket"})
                 if applied:
                     _add_notif(db_obj, target_id, f"{actor.get('nickname') or '학우'}님이 [{keyword}] 매너 후기를 남겨 매너온도가 {applied}°C 올랐어요", post_id)
                 else:
@@ -3742,6 +3910,7 @@ class handler(BaseHTTPRequestHandler):
             self._send_json(200, {
                 "ok": True,
                 "users": admin_users,
+                "suspicious_patterns": _detect_suspicious_review_patterns(db_obj.get("posts"), db_obj.get("applications"), db_obj.get("reviews"), users_map),
                 "reported_rooms": reported_rooms,
                 "review_queue": review_queue,
                 "audit_logs": audit_logs,

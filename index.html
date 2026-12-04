@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261204maphide" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261204uniq1" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -1543,11 +1543,21 @@
       const tempMsgByReason = {
         no_arrival: "매너 후기를 보냈어요! 두 분 모두 도착 인증한 만남이 아니라 온도에는 반영되지 않아요.",
         pair_cooldown: "매너 후기를 보냈어요! 같은 학우에게는 7일에 한 번만 온도가 반영돼요.",
-        daily_cap: "매너 후기를 보냈어요! 오늘 온도 반영 한도(3회)를 다 써서 온도에는 반영되지 않아요."
+        daily_cap: "매너 후기를 보냈어요! 오늘 온도 반영 한도(3회)를 다 써서 온도에는 반영되지 않아요.",
+        pair_decay: "매너 후기를 보냈어요! 같은 학우와 여러 번 만나면 온도에는 조금씩만 반영돼요."
       };
-      showToast(isNone ? "후기 없이 모임을 깔끔하게 마무리했어요."
-        : (res.temp_applied ? "매너 후기를 보냈어요! 상대 온도 +0.5°C, 내 룰렛 티켓 +1장 🎟️"
-          : (tempMsgByReason[res.temp_reason] || "매너 후기를 보냈어요!")));
+      const pd = Number(res.partner_delta) || 0;
+      let toastMsg;
+      if (isNone) {
+        toastMsg = "후기 없이 모임을 깔끔하게 마무리했어요.";
+      } else if (pd > 0) {
+        // 서버가 실제로 반영한 값만 보여준다 (감쇠·상한 반영)
+        toastMsg = `매너 후기를 보냈어요! 상대 온도 +${pd}°C, 내 룰렛 티켓 +1장 🎟️`;
+        if (res.decayed) toastMsg += " 같은 학우와 여러 번 만나면 온도에는 조금씩만 반영돼요.";
+      } else {
+        toastMsg = tempMsgByReason[res.temp_reason] || "매너 후기를 보냈어요!";
+      }
+      showToast(toastMsg);
       render();
     }
 
@@ -1701,7 +1711,7 @@
       const mode = isMe ? (opts.mode || "blind") : (together ? "open" : "blind");
       const temp = resolveUserTempForTier(id);
       const tier = getTierByTemp(temp !== undefined ? temp : u.manner_temp);
-      const ps = u.public_stats || { meets: 0, reliability: null, praise_total: 0, praise: [] };
+      const ps = u.public_stats || { meets: 0, reliability: null, praise_total: 0, praise_givers: 0, met_unique: 0, praise: [] };
       const nickname = String((d.nickname !== undefined ? d.nickname : u.nickname) || "").trim() || "학우";
       const avatar = String((d.avatar !== undefined ? d.avatar : u.avatar) || "🐶").split(" ")[0];
       const mbti = String((d.mbti !== undefined ? d.mbti : u.mbti) || "");
@@ -1743,7 +1753,7 @@
       const maxPraise = Math.max(1, ...praiseSorted.map(x => Number(x[1]) || 0));
       const praiseRow = ([label, n]) => `
             <div class="ups-bar-row">
-              <div class="ups-bar-top"><span>${escHtml(label)}</span><b>${Number(n)}회</b></div>
+              <div class="ups-bar-top"><span>${escHtml(label)}</span><b>${Number(n)}명</b></div>
               <div class="ups-bar"><i style="width:${Math.round((Number(n) / maxPraise) * 100)}%"></i></div>
             </div>`;
       // 칭찬 상위 2개는 접힘 밖에 바로 보여주고, 나머지만 접어 둔다
@@ -1751,7 +1761,7 @@
       const praiseTopHtml = hasPraise ? praiseSorted.slice(0, 2).map(praiseRow).join("") : "";
       const praiseRestHtml = praiseSorted.slice(2).map(praiseRow).join("");
       const praiseSectionHtml = hasPraise
-        ? `<div class="ups-praise-top"><div class="ups-praise-title">함께한 사람들의 평가 · ${ps.praise_total}회</div>${praiseTopHtml}</div>`
+        ? `<div class="ups-praise-top"><div class="ups-praise-title">함께한 사람들의 평가 · ${Number(ps.praise_givers) || 0}명</div>${praiseTopHtml}</div>`
           + (praiseRestHtml ? renderUpsFold("praise", "평가 더 보기", praiseRestHtml, "ups-fold-flush") : "")
         : `<div class="ups-praise-top"><div class="ups-praise-title">함께한 사람들의 평가</div><div class="ups-empty">아직 받은 후기가 없어요. 첫 만남 후 후기가 쌓이면 여기에 보여요.</div></div>`;
       return `
@@ -1765,7 +1775,7 @@
         </div>
         ${m.bio ? `<div class="ups-bio">“${escHtml(m.bio)}”</div>` : ""}
         <div class="ups-stats">
-          ${stat(`${ps.meets}회`, "참여 완료")}
+          ${stat(`${ps.meets}회`, `참여 완료${ps.meets > 0 ? `<i class="ups-stat-sub">서로 다른 학우 ${Number(ps.met_unique) || 0}명</i>` : ""}`)}
           ${isNew ? stat("신규 학우", "참여 5회부터 이행률 표시", "is-new") : stat(`${ps.reliability}%`, "약속 이행률")}
           ${stat(`${m.tier.displayTemp}°`, "매너온도")}
         </div>
@@ -11526,7 +11536,7 @@
                 <div>• 오래 활동하지 않아도 온도는 내려가지 않아요</div>
                 ${(Array.isArray(user && user.temp_history) && user.temp_history.length) ? `
                   <div style="font-weight:800; color:var(--text-primary); margin:10px 0 4px;">최근 온도 변화</div>
-                  ${user.temp_history.slice(0, 8).map(h => `<div style="display:flex; justify-content:space-between; gap:8px;"><span>${escHtml(new Date(Number(h.ts) || 0).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }))} · ${escHtml(String(h.reason || ''))}</span><b style="color:${Number(h.delta) >= 0 ? '#287D62' : '#D64545'}; flex-shrink:0;">${Number(h.delta) >= 0 ? '+' : ''}${escHtml((Number(h.delta) || 0).toFixed(1))}°C</b></div>`).join('')}
+                  ${user.temp_history.slice(0, 8).map(h => `<div style="display:flex; justify-content:space-between; gap:8px;"><span>${escHtml(new Date(Number(h.ts) || 0).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }))} · ${escHtml(String(h.reason || ''))}</span><b style="color:${Number(h.delta) >= 0 ? '#287D62' : '#D64545'}; flex-shrink:0;">${Number(h.delta) >= 0 ? '+' : ''}${escHtml(String(+(Number(h.delta) || 0).toFixed(2)))}°C</b></div>`).join('')}
                 ` : ''}
               </div>
             ` : ''}

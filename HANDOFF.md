@@ -253,3 +253,26 @@ Claude Code와 안티그래비티가 함께 작업할 때 서로의 작업을 �
   - 확인하지 못한 것: 실기기 캠퍼스 내부 GPS 수신 테스트
 - 다음 작업자 주의점:
   - `campusBounds`는 `[35.5375, 129.2465] ~ [35.5525, 129.2675]`로 유지되어 있으므로 지도 반경 확장 시 `requestRealGps` 내부의 `inCampus` 경계도 함께 맞출 것
+
+
+### 2026-12-04 · Claude Code · 후기 어뷰징 방지 (같은 상대 감쇠·서로 다른 N명 지표·의심 패턴)
+- 브랜치 / 커밋: `feature/review-abuse-guard` (커밋 해시는 `git log` 참고, main 미반영·push 안 함)
+- 바꾼 파일과 주요 함수:
+  - `api/index.py`: `submit_review`(같은 상대 감쇠, 테스트방 시간 검사 면제, 응답 `partner_delta`·`actor_delta`·`decayed`), `_change_temp`(소수 둘째 자리까지 반올림), `_compute_public_stats`(`praise_givers`, `met_unique`, 키워드별 서로 다른 작성자 수), `_detect_suspicious_review_patterns`·`_review_ts_ms`(신규), `admin_dashboard_summary`(`suspicious_patterns` 추가)
+  - 파일 상단 상수: `REVIEW_TEMP_DECAY`, `REVIEW_ACTOR_TEMP_DECAY`, `SUSPECT_*`
+  - `index.html`: `submitMannerPraise`(서버 값으로 토스트), `buildPublicProfileModel`·`renderPublicProfileHtml`("함께한 사람들의 평가 · N명", "서로 다른 학우 M명"), 온도 기록 표시 소수 둘째 자리 (`styles.css?v=20261204uniq1`)
+- 한 일:
+  - A(작성 자격 검증)는 이미 main에 있었음(`a7709bf`): 번개 존재·취소 아님·작성자와 대상 모두 확정 참여자·약속 시각 이후. 이번엔 `is_test_room` 번개만 시간 검사에서 면제(테스트방은 약속이 2시간 뒤로 잡혀 후기 테스트가 막히던 문제). 후기없음에도 같은 검증 적용됨
+  - B: 같은 평가자→같은 상대에게 이미 쓴 후기(후기없음 제외, 전체 기간) n개에 따라 상대 온도 증가 0.5/0.25/0.1/0. 후기 레코드에 `temp_delta`·`actor_delta` 저장(기존 레코드는 `.get()`으로 읽음). 알림은 실제 증가량이 0보다 클 때만 온도를 언급
+  - C: 프로필 지표를 "서로 다른 N명" 기준으로 변경. 누가 줬는지는 내려주지 않음
+  - D: 맞교환(30일·3건·번개 3개)·특정인 편중(5개·60%)·반복 참여(4회·70%) 탐지, 운영진 응답에만 포함, 학번 대신 `_mask_uid` 별칭과 닉네임만 표시
+- 요청서와 다르게 처리한 것 (현재 정책을 우선함):
+  - 작성자 온도 +0.2는 쓰지 않음. 12/03 정책 개편에서 작성자 보상이 룰렛 티켓 +1장으로 바뀌어 `actor_delta`는 항상 0.0이고, 티켓은 상대 온도가 실제로 반영될 때만 지급(n>=3이면 티켓도 없음)
+  - 온도 상한은 60이 아니라 42 (12/03 정책)
+  - 감쇠는 기존 게이트(두 사람 모두 도착 인증, 같은 상대 7일 1회, 하루 3회) 위에 얹힘
+- 확인한 것 / 확인하지 못한 것:
+  - 확인한 것: 로컬 서버에서 감쇠 5단계, 알림 문구, 테스트방 예외, 후기없음 비참여자 거부, 지표 수치·학번 미노출, 의심 패턴 3종·비관리자 거부, 프로필 시트 렌더(콘솔 에러 없음)
+  - 확인하지 못한 것: 운영진 화면 표시. `index.html`에 `admin_dashboard_summary`를 호출하는 화면이 없어 서버 응답까지만 구현함. 실서비스 데이터에서의 오탐 비율
+- 다음 작업자 주의점:
+  - 운영진 화면에 `suspicious_patterns`를 보여줄 화면이 아직 없음. 만들 때 별칭·닉네임만 쓸 것
+  - `manner_temp`는 이제 소수 둘째 자리까지 저장될 수 있음(화면은 `toFixed(1)`)
