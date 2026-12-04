@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <link rel="stylesheet" href="/css/styles.css?v=20261204praise2" />
+  <link rel="stylesheet" href="/css/styles.css?v=20261204maphide" />
 </head>
 <body>
   <canvas id="confetti-canvas"></canvas>
@@ -9461,9 +9461,19 @@
       render();
     }
 
+    // 지도에 보여줄 번개: 내가 신청해서 이미 수락된 번개는 내 채팅방으로 옮겨졌으니 지도에서 뺀다 (내가 만든 번개는 유지)
+    function isMapHiddenAccepted(p) {
+      if (!p || String(p.author_id) === String(state.user_id)) return false;
+      return (DB.applications || []).some(a => Number(a.post_id) === Number(p.id) && String(a.applicant_id) === String(state.user_id) && a.status === "승인됨");
+    }
+    function isMapMyPending(p) {
+      if (!p || String(p.author_id) === String(state.user_id)) return false;
+      return (DB.applications || []).some(a => Number(a.post_id) === Number(p.id) && String(a.applicant_id) === String(state.user_id) && a.status === "대기중");
+    }
+
     function renderMapTab() {
       const buildingList = Object.keys(ULSAN_CAMPUS_COORDS);
-      let activePosts = (DB.posts || []).filter(p => p.status === "모집중" && !isPostExpired(p) && !isUserBlocked(p.author_id));
+      let activePosts = (DB.posts || []).filter(p => p.status === "모집중" && !isPostExpired(p) && !isUserBlocked(p.author_id) && !isMapHiddenAccepted(p));
       if (state.map_cat && state.map_cat !== "전체") {
         activePosts = activePosts.filter(p => (p.category || "").includes(state.map_cat));
       }
@@ -9502,7 +9512,7 @@
           } else if (myApp && myApp.status === "승인됨") {
             btnHtml = `<button type="button" onclick="event.stopPropagation(); switchTab('채팅'); openChatRoom(${post.id});" style="height:28px; padding:0 12px; border-radius:var(--radius-card); border:none; background:#191F28; color:#FFFFFF; font-size:var(--fs-xs); font-weight:700; cursor:pointer; flex-shrink:0;">대화방 ›</button>`;
           } else if (myApp && myApp.status === "대기중") {
-            btnHtml = `<span style="height:28px; padding:0 11px; border-radius:var(--radius-card); background:#FFF4E5; color:#C26A00; font-size:var(--fs-xs); font-weight:700; display:inline-flex; align-items:center; flex-shrink:0;">수락 대기</span>`;
+            btnHtml = `<span style="height:28px; padding:0 11px; border-radius:var(--radius-card); background:#FFF4E5; color:#C26A00; font-size:var(--fs-xs); font-weight:700; display:inline-flex; align-items:center; flex-shrink:0;">신청중</span>`;
           }
 
           const clickAttr = forPc ? `onclick="selectMapPost(${post.id})" ondblclick="openDetailModal(${post.id})"` : `onclick="openDetailModal(${post.id})"`;
@@ -9733,7 +9743,7 @@
         });
       }
 
-      let activePosts = (DB.posts || []).filter(p => p.status === "모집중" && !isPostExpired(p) && !isUserBlocked(p.author_id));
+      let activePosts = (DB.posts || []).filter(p => p.status === "모집중" && !isPostExpired(p) && !isUserBlocked(p.author_id) && !isMapHiddenAccepted(p));
       if (state.map_cat !== "전체") activePosts = activePosts.filter(p => p.category.includes(state.map_cat));
       // Figma M17 v3: 건물 단위로 묶어 [아이콘 N개] 알약 하나로 표시 (겹침 방지 · 팝업 대신 바텀시트 연동)
       const groups = {};
@@ -9751,17 +9761,20 @@
         const isSel = list.some(x => Number(state.selected_map_post_id) === Number(x.id));
         const catTxt = String(first.category || "");
         const svgPath = /밥|학식|식/.test(catTxt) ? iconFood : (/카공|스터디|산책|운동/.test(catTxt) ? iconChat : iconUsers);
+        const pendingN = list.filter(isMapMyPending).length;
+        const pinLabel = pendingN === 0 ? `${list.length}개` : (pendingN === list.length ? (list.length === 1 ? "신청중" : `신청중 ${list.length}개`) : `${list.length}개 · 신청중 ${pendingN}`);
+        const pinW = pendingN === 0 ? 74 : (pendingN === list.length && list.length === 1 ? 88 : 128);
         const pinHtml = `
-          <div class="map-v3-pin ${isSel ? 'is-selected' : ''}" onclick="onMapPinTap(${first.id}, ${list.length})">
+          <div class="map-v3-pin ${isSel ? 'is-selected' : ''} ${pendingN ? 'has-pending' : ''}" onclick="onMapPinTap(${first.id}, ${list.length})">
             <span class="map-v3-pin-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${isSel ? '#FFFFFF' : '#1F6A52'}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${svgPath}</svg></span>
-            <span class="map-v3-pin-cnt">${list.length}개</span>
+            <span class="map-v3-pin-cnt">${pinLabel}</span>
           </div>
         `;
         const bubbleIcon = L.divIcon({
           html: pinHtml,
           className: "custom-bubble-pin-wrapper",
-          iconSize: [74, 36],
-          iconAnchor: [37, 18]
+          iconSize: [pinW, 36],
+          iconAnchor: [pinW / 2, 18]
         });
         L.marker([c[0], c[1]], { icon: bubbleIcon, keyboard: false }).addTo(map);
       });
