@@ -2387,6 +2387,27 @@ class handler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "message": "모집 인원은 2명 이상 30명 이하로 설정해주세요."})
                 return
             actor = db_obj["users"][actor_id]
+            # 하루 개설 한도 (클라이언트 규칙과 동일): 36.5°C 미만 1회, 45°C 미만 2회, 그 이상 5회 + 추가 개설권. 운영진 제외.
+            if not is_adm:
+                _t = _temp_of(actor)
+                daily_limit = 1 if _t < 36.5 else (2 if _t < 45.0 else 5)
+                _today_k = _dt.datetime.now(_KST).strftime("%Y-%m-%d")
+                today_cnt = 0
+                for _p in (db_obj.get("posts") or []):
+                    if not isinstance(_p, dict) or str(_p.get("author_id")) != actor_id or _p.get("status") == "취소됨":
+                        continue
+                    try:
+                        _pid = int(_p.get("id") or 0)
+                    except Exception:
+                        continue
+                    if _pid > 1700000000000 and _dt.datetime.fromtimestamp(_pid / 1000, _KST).strftime("%Y-%m-%d") == _today_k:
+                        today_cnt += 1
+                extra_cp = max(0, int(actor.get("extra_post_coupons") or 0))
+                if today_cnt >= daily_limit + extra_cp:
+                    self._send_json(429, {"ok": False, "message": f"오늘은 번개를 최대 {daily_limit}번까지 열 수 있어요. (룰렛에서 추가 개설권을 얻을 수 있어요)"})
+                    return
+                if today_cnt >= daily_limit and extra_cp > 0:
+                    actor["extra_post_coupons"] = extra_cp - 1
             use_boost = False
             if data.get("use_boost") and int(actor.get("boost_coupons") or 0) > 0:
                 actor["boost_coupons"] = max(0, int(actor.get("boost_coupons") or 0) - 1)
